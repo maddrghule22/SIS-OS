@@ -11,22 +11,51 @@ const isElectron = Boolean(typeof window !== 'undefined' && window.sisOS?.files)
 export const fsService = {
   isNative: isElectron,
 
-  async getUserHome() {
+  async getHomeDirectory() {
     if (isElectron) {
       try {
-        return await window.sisOS.files.getUserHome();
+        const res = await (window.sisOS.files.getHomeDirectory?.() || window.sisOS.files.getUserHome?.());
+        if (res?.path) return res.path;
+        if (typeof res === 'string') return res;
       } catch (err) {
-        logger.error('Failed to get native user home', { error: err.message });
+        logger.error('Failed to get home directory', { error: err.message });
       }
     }
     return '/home/user';
   },
 
+  async getUserHome() {
+    return this.getHomeDirectory();
+  },
+
+  async getDesktopDirectory() {
+    if (isElectron) {
+      try {
+        const res = await window.sisOS.files.getDesktopDirectory?.();
+        if (res?.path) return res.path;
+        if (typeof res === 'string') return res;
+      } catch (_) {}
+    }
+    return '/home/user/Desktop';
+  },
+
+  async getDocumentsDirectory() {
+    if (isElectron) {
+      try {
+        const res = await window.sisOS.files.getDocumentsDirectory?.();
+        if (res?.path) return res.path;
+        if (typeof res === 'string') return res;
+      } catch (_) {}
+    }
+    return '/home/user/Documents';
+  },
+
   async getDrives() {
     if (isElectron) {
       try {
-        const drives = await window.sisOS.files.getDrives();
-        return drives;
+        const res = await window.sisOS.files.getDrives?.();
+        if (res?.drives) return res.drives;
+        if (Array.isArray(res)) return res;
       } catch (err) {
         logger.error('Failed to get native drives', { error: err.message });
       }
@@ -37,15 +66,26 @@ export const fsService = {
     ];
   },
 
-  async readDir(targetPath) {
-    logger.debug('fsService.readDir', { targetPath });
+  async readDirectory(targetPath) {
+    logger.debug('fsService.readDirectory', { targetPath });
     if (isElectron) {
-      const res = await window.sisOS.files.readDir(targetPath);
-      if (res.success) {
-        return { success: true, path: res.path, entries: res.entries };
+      const res = await (window.sisOS.files.readDirectory?.(targetPath) || window.sisOS.files.readDir?.(targetPath));
+      if (res?.success) {
+        return {
+          success: true,
+          path: res.path,
+          entries: (res.entries || []).map(e => ({
+            name: e.name,
+            path: e.path,
+            isDirectory: e.type === 'directory' || e.isDirectory,
+            isFile: e.type === 'file' || e.isFile,
+            size: e.size || 0,
+            mtime: e.modified || e.mtime || new Date().toISOString()
+          }))
+        };
       }
-      logger.warn('Native readDir error', { path: targetPath, error: res.error });
-      return { success: false, error: res.error, entries: [] };
+      logger.warn('Native readDirectory error', { path: targetPath, error: res?.error });
+      return { success: false, error: res?.error?.message || 'Read directory failed', entries: [] };
     }
 
     // Browser VFS Fallback
@@ -65,12 +105,46 @@ export const fsService = {
     }
   },
 
+  async readDir(targetPath) {
+    return this.readDirectory(targetPath);
+  },
+
+  async getFileInfo(targetPath) {
+    if (isElectron) {
+      const res = await (window.sisOS.files.getFileInfo?.(targetPath) || window.sisOS.files.stat?.(targetPath));
+      if (res?.success) {
+        const info = res.info || res.stat;
+        return {
+          size: info.size || 0,
+          isDirectory: info.type === 'directory' || info.isDirectory,
+          isFile: info.type === 'file' || info.isFile,
+          mtime: info.modified || info.mtime || new Date().toISOString()
+        };
+      }
+      throw new Error(res?.error?.message || 'Failed to get file info');
+    }
+
+    const item = vfs.getItem(targetPath);
+    if (!item) throw new Error('Path not found');
+    return {
+      size: item.content ? item.content.length : 0,
+      isDirectory: item.type === 'dir',
+      isFile: item.type === 'file',
+      mtime: item.updatedAt || new Date().toISOString()
+    };
+  },
+
+  async stat(targetPath) {
+    return this.getFileInfo(targetPath);
+  },
+
   async readFile(filePath, encoding = 'utf-8') {
     logger.debug('fsService.readFile', { filePath });
     if (isElectron) {
       const res = await window.sisOS.files.readFile(filePath, encoding);
-      if (res.success) return res.content;
-      throw new Error(res.error || 'Failed to read file');
+      if (res?.success) return res.content;
+      if (typeof res === 'string') return res;
+      throw new Error(res?.error?.message || res?.error || 'Failed to read file');
     }
 
     const content = vfs.readFile(filePath);
@@ -82,44 +156,51 @@ export const fsService = {
     logger.info('fsService.writeFile', { filePath, size: content?.length });
     if (isElectron) {
       const res = await window.sisOS.files.writeFile(filePath, content, encoding);
-      if (res.success) return true;
-      throw new Error(res.error || 'Failed to write file');
+      if (res?.success || res === true) return true;
+      throw new Error(res?.error?.message || res?.error || 'Failed to write file');
     }
 
     return vfs.writeFile(filePath, content);
   },
 
-  async mkdir(dirPath) {
-    logger.info('fsService.mkdir', { dirPath });
+  async createDirectory(dirPath) {
+    logger.info('fsService.createDirectory', { dirPath });
     if (isElectron) {
-      const res = await window.sisOS.files.mkdir(dirPath);
-      if (res.success) return true;
-      throw new Error(res.error || 'Failed to create directory');
+      const res = await (window.sisOS.files.createDirectory?.(dirPath) || window.sisOS.files.mkdir?.(dirPath));
+      if (res?.success || res === true) return true;
+      throw new Error(res?.error?.message || res?.error || 'Failed to create directory');
     }
 
     return vfs.mkdir(dirPath);
   },
 
-  async rm(targetPath, recursive = false) {
-    logger.warn('fsService.rm', { targetPath, recursive });
+  async mkdir(dirPath) {
+    return this.createDirectory(dirPath);
+  },
+
+  async delete(targetPath, recursive = false) {
+    logger.warn('fsService.delete', { targetPath, recursive });
     if (isElectron) {
-      const res = await window.sisOS.files.rm(targetPath, recursive);
-      if (res.success) return true;
-      throw new Error(res.error || 'Failed to remove file or directory');
+      const res = await (window.sisOS.files.delete?.(targetPath, recursive) || window.sisOS.files.rm?.(targetPath, recursive));
+      if (res?.success || res === true) return true;
+      throw new Error(res?.error?.message || res?.error || 'Failed to remove file or directory');
     }
 
     return vfs.rm(targetPath);
+  },
+
+  async rm(targetPath, recursive = false) {
+    return this.delete(targetPath, recursive);
   },
 
   async rename(oldPath, newPath) {
     logger.info('fsService.rename', { oldPath, newPath });
     if (isElectron) {
       const res = await window.sisOS.files.rename(oldPath, newPath);
-      if (res.success) return true;
-      throw new Error(res.error || 'Failed to rename path');
+      if (res?.success || res === true) return true;
+      throw new Error(res?.error?.message || res?.error || 'Failed to rename path');
     }
 
-    // In VFS: read old content, write new, delete old
     const item = vfs.getItem(oldPath);
     if (!item) throw new Error('Source file does not exist');
     if (item.type === 'file') {
@@ -133,30 +214,13 @@ export const fsService = {
   async copy(srcPath, destPath) {
     logger.info('fsService.copy', { srcPath, destPath });
     if (isElectron) {
-      const res = await window.sisOS.files.copy(srcPath, destPath);
-      if (res.success) return true;
-      throw new Error(res.error || 'Failed to copy path');
+      const res = await window.sisOS.files.copy?.(srcPath, destPath);
+      if (res?.success || res === true) return true;
     }
 
-    const content = vfs.readFile(srcPath);
-    if (content === null) throw new Error('Source file not found');
-    return vfs.writeFile(destPath, content);
-  },
-
-  async stat(targetPath) {
-    if (isElectron) {
-      const res = await window.sisOS.files.stat(targetPath);
-      if (res.success) return res.stat;
-      throw new Error(res.error || 'Failed to get stat');
-    }
-
-    const item = vfs.getItem(targetPath);
-    if (!item) throw new Error('Path not found');
-    return {
-      size: item.content ? item.content.length : 0,
-      isDirectory: item.type === 'dir',
-      isFile: item.type === 'file',
-      mtime: item.updatedAt || new Date().toISOString()
-    };
+    const content = await this.readFile(srcPath);
+    return await this.writeFile(destPath, content);
   }
 };
+
+export const fileService = fsService;

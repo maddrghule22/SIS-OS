@@ -1,0 +1,33 @@
+import { APPLICATION_REGISTRY, appRegistry } from '../services/appRegistry.js';
+
+// Application Components
+import { FileManagerApp } from './Files/FileManagerApp.jsx';
+import { TerminalApp } from './Terminal/TerminalApp.jsx';
+import { TaskManagerApp } from './SystemMonitor/TaskManagerApp.jsx';
+import { SettingsApp } from './Settings/SettingsApp.jsx';
+import { TextEditorApp } from './TextEditor/TextEditorApp.jsx';
+import { CalculatorApp } from './Calculator/CalculatorApp.jsx';
+import { PaintApp } from './PaintApp.jsx';
+import { SnakeApp } from './SnakeApp.jsx';
+import { BrowserApp } from './BrowserApp.jsx';
+import { MediaPlayerApp } from './MediaPlayer/MediaPlayerApp.jsx';
+import { NetworkInspectorApp } from './NetworkInspector/NetworkInspectorApp.jsx';
+
+export const APP_COMPONENTS = {
+  fileManager: FileManagerApp,
+  terminal: TerminalApp,
+  systemMonitor: TaskManagerApp,
+  settings: SettingsApp,
+  textEditor: TextEditorApp,
+  calculator: CalculatorApp,
+  paint: PaintApp,
+  snake: SnakeApp,
+  browser: BrowserApp,
+  mediaPlayer: MediaPlayerApp,
+  networkInspector: NetworkInspectorApp
+};
+
+export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
+
+export { APPLICATION_REGISTRY, appRegistry };
+export default appRegistry;

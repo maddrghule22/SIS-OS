@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { registerAllIPCHandlers } = require('./ipc/index.cjs');
+const { logger } = require('./utils/logger.cjs');
 
 let mainWindow = null;
 const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
@@ -55,6 +56,7 @@ function createWindow() {
   }
 
   mainWindow.once('ready-to-show', () => {
+    logger.info('SIS OS Desktop Window Ready', { isDev, platform: process.platform, arch: process.arch });
     mainWindow.show();
     if (isDev) {
       // Uncomment if devtools desired in development
@@ -63,11 +65,13 @@ function createWindow() {
   });
 
   mainWindow.on('closed', () => {
+    logger.info('SIS OS Desktop Window Closed');
     mainWindow = null;
   });
 }
 
 app.whenReady().then(() => {
+  logger.info('SIS OS Electron Platform Initialized', { electronVersion: process.versions.electron, nodeVersion: process.versions.node });
   createWindow();
 
   app.on('activate', function () {

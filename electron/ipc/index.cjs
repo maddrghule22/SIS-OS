@@ -1,18 +1,20 @@
-const { registerFileHandlers } = require('./fileHandlers.cjs');
-const { registerSystemHandlers } = require('./systemHandlers.cjs');
-const { registerProcessHandlers } = require('./processHandlers.cjs');
-const { registerSettingsHandlers } = require('./settingsHandlers.cjs');
-const { registerWindowAndNotificationHandlers } = require('./windowHandlers.cjs');
+const { registerSystemIPC } = require('./system.cjs');
+const { registerFilesIPC } = require('./files.cjs');
+const { registerProcessesIPC } = require('./processes.cjs');
+const { registerSettingsIPC } = require('./settings.cjs');
+const { registerWindowsIPC } = require('./windows.cjs');
+const { registerNotificationsIPC } = require('./notifications.cjs');
 
 /**
  * Register all SIS OS Electron IPC Handlers
  */
 function registerAllIPCHandlers(ipcMain, getMainWindow) {
-  registerFileHandlers(ipcMain);
-  registerSystemHandlers(ipcMain);
-  registerProcessHandlers(ipcMain, getMainWindow);
-  registerSettingsHandlers(ipcMain);
-  registerWindowAndNotificationHandlers(ipcMain, getMainWindow);
+  registerSystemIPC(ipcMain);
+  registerFilesIPC(ipcMain);
+  registerProcessesIPC(ipcMain);
+  registerSettingsIPC(ipcMain);
+  registerWindowsIPC(ipcMain, getMainWindow);
+  registerNotificationsIPC(ipcMain);
 }
 
 module.exports = { registerAllIPCHandlers };

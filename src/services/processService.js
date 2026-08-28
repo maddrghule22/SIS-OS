@@ -9,11 +9,12 @@ const isElectron = Boolean(typeof window !== 'undefined' && window.sisOS?.proces
 export const processService = {
   isNative: isElectron,
 
-  async getProcessList() {
+  async list() {
     if (isElectron) {
       try {
-        const res = await window.sisOS.processes.getProcessList();
-        if (res.success) return res.processes;
+        const res = await (window.sisOS.processes.list?.() || window.sisOS.processes.getProcessList?.());
+        if (res?.processes) return res.processes;
+        if (Array.isArray(res)) return res;
       } catch (err) {
         logger.error('Failed to get native processes', { error: err.message });
       }
@@ -29,55 +30,32 @@ export const processService = {
     ];
   },
 
-  async killProcess(pid) {
-    logger.warn('processService.killProcess', { pid });
+  async getProcessList() {
+    return this.list();
+  },
+
+  async get(pid) {
     if (isElectron) {
-      return await window.sisOS.processes.killProcess(pid);
+      try {
+        const res = await window.sisOS.processes.get?.(pid);
+        if (res?.process) return res.process;
+      } catch (err) {
+        logger.error('Failed to query process', { pid, error: err.message });
+      }
+    }
+    const all = await this.list();
+    return all.find(p => p.pid === pid) || null;
+  },
+
+  async kill(pid) {
+    logger.warn('processService.kill', { pid });
+    if (isElectron) {
+      return await (window.sisOS.processes.kill?.(pid) || window.sisOS.processes.killProcess?.(pid));
     }
     return { success: true, pid };
   },
 
-  async startShell(options = {}) {
-    logger.info('processService.startShell', options);
-    if (isElectron) {
-      return await window.sisOS.processes.startShell(options);
-    }
-    
-    // Virtual Shell session for web mode
-    const sessionId = `vshell_${Date.now()}`;
-    return {
-      success: true,
-      sessionId,
-      isVirtual: true,
-      shell: 'SIS Virtual Shell'
-    };
-  },
-
-  async sendShellInput(sessionId, data) {
-    if (isElectron) {
-      return await window.sisOS.processes.sendShellInput(sessionId, data);
-    }
-    return { success: true };
-  },
-
-  async killShell(sessionId) {
-    if (isElectron) {
-      return await window.sisOS.processes.killShell(sessionId);
-    }
-    return { success: true };
-  },
-
-  onShellData(callback) {
-    if (isElectron) {
-      return window.sisOS.processes.onShellData(callback);
-    }
-    return () => {};
-  },
-
-  onShellExit(callback) {
-    if (isElectron) {
-      return window.sisOS.processes.onShellExit(callback);
-    }
-    return () => {};
+  async killProcess(pid) {
+    return this.kill(pid);
   }
 };
