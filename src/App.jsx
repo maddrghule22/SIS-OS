@@ -1,62 +1,44 @@
 import React from 'react';
-import { OSProvider, useOS } from './context/OSContext';
-import { ErrorBoundary } from './components/system/ErrorBoundary';
-import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { BootScreen } from './components/BootScreen';
-import { Desktop } from './components/Desktop';
-import { Taskbar } from './components/Taskbar';
-import { Window } from './components/Window';
-import { GlobalSearch } from './components/GlobalSearch';
-import { AltTabSwitcher } from './components/AltTabSwitcher';
-import { ToastContainer } from './components/ToastContainer';
-import { getAppComponent } from './apps/registry.js';
+import { DesktopProvider, useDesktop } from './desktop/desktopStore.jsx';
+import { ErrorBoundary } from './components/system/ErrorBoundary.jsx';
+import { useKeyboardShortcuts } from './desktop/keyboard/useKeyboardShortcuts.js';
+import { BootScreen } from './components/BootScreen.jsx';
+import { Desktop } from './desktop/Desktop.jsx';
+import { WindowManager } from './desktop/WindowManager.jsx';
+import { Taskbar } from './desktop/Taskbar.jsx';
+import { SearchOverlay } from './desktop/SearchOverlay.jsx';
+import { NotificationCenter } from './desktop/NotificationCenter.jsx';
+import { AltTabSwitcher } from './desktop/AltTabSwitcher.jsx';
+import { ToastContainer } from './desktop/ToastContainer.jsx';
 
-const AppContent = () => {
-  const { bootState, windows, closeWindow } = useOS();
+const DesktopShell = () => {
+  const { bootState } = useDesktop();
 
-  // Register Global Hotkeys
+  // Register Global Keyboard Hotkeys
   useKeyboardShortcuts();
 
   if (bootState === 'booting') {
     return <BootScreen />;
   }
 
-  const renderAppContent = (win) => {
-    const Component = getAppComponent(win.appName);
-    if (!Component) {
-      return (
-        <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Application not found: <code>{win.appName}</code>
-        </div>
-      );
-    }
-
-    return (
-      <ErrorBoundary onClose={() => closeWindow(win.id)}>
-        <Component props={win.props} />
-      </ErrorBoundary>
-    );
-  };
-
   return (
     <div className="os-container">
-      {/* Desktop Workspace & Grid */}
+      {/* Desktop Canvas & Dynamic Icon Workspace */}
       <Desktop />
 
-      {/* Render Active Windows with Window Manager Engine */}
-      {windows.map((win) => (
-        <Window key={win.id} window={win}>
-          {renderAppContent(win)}
-        </Window>
-      ))}
+      {/* Internal Application Window Manager & Snapping Engine */}
+      <WindowManager />
 
       {/* Taskbar, Start Menu & System Tray */}
       <Taskbar />
 
-      {/* Global Search Modal (Ctrl + K) */}
-      <GlobalSearch />
+      {/* Global Search Overlay (Ctrl + K) */}
+      <SearchOverlay />
 
-      {/* Alt + Tab Window Switcher */}
+      {/* Notification Center Drawer */}
+      <NotificationCenter />
+
+      {/* Alt + Tab Window Switcher Carousel */}
       <AltTabSwitcher />
 
       {/* Toast Notification Container */}
@@ -68,9 +50,9 @@ const AppContent = () => {
 export default function App() {
   return (
     <ErrorBoundary>
-      <OSProvider>
-        <AppContent />
-      </OSProvider>
+      <DesktopProvider>
+        <DesktopShell />
+      </DesktopProvider>
     </ErrorBoundary>
   );
 }

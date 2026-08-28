@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { useOS } from '../context/OSContext';
+import { useDesktop } from '../desktop/desktopStore.jsx';
 import { sound } from '../services/sound';
 import { Cpu, ShieldCheck, Terminal, Disc } from 'lucide-react';
 
 export const BootScreen = () => {
-  const { setBootState, soundEnabled } = useOS();
+  const { setBootState, soundEnabled } = useDesktop();
   const [progress, setProgress] = useState(0);
   const [statusText, setStatusText] = useState('Initializing SIS OS Kernel...');
 
