@@ -4,6 +4,7 @@ const { registerProcessesIPC } = require('./processes.cjs');
 const { registerSettingsIPC } = require('./settings.cjs');
 const { registerWindowsIPC } = require('./windows.cjs');
 const { registerNotificationsIPC } = require('./notifications.cjs');
+const { registerOSServicesIPC } = require('./osServices.cjs');
 
 /**
  * Register all SIS OS Electron IPC Handlers
@@ -15,6 +16,8 @@ function registerAllIPCHandlers(ipcMain, getMainWindow) {
   registerSettingsIPC(ipcMain);
   registerWindowsIPC(ipcMain, getMainWindow);
   registerNotificationsIPC(ipcMain);
+  registerOSServicesIPC(ipcMain);
 }
 
 module.exports = { registerAllIPCHandlers };
+

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { registerAllIPCHandlers } = require('./ipc/index.cjs');
+const { serviceManager } = require('./services/serviceManager.cjs');
 const { logger } = require('./utils/logger.cjs');
 
 let mainWindow = null;
@@ -58,10 +59,6 @@ function createWindow() {
   mainWindow.once('ready-to-show', () => {
     logger.info('SIS OS Desktop Window Ready', { isDev, platform: process.platform, arch: process.arch });
     mainWindow.show();
-    if (isDev) {
-      // Uncomment if devtools desired in development
-      // mainWindow.webContents.openDevTools();
-    }
   });
 
   mainWindow.on('closed', () => {
@@ -70,8 +67,13 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(() => {
-  logger.info('SIS OS Electron Platform Initialized', { electronVersion: process.versions.electron, nodeVersion: process.versions.node });
+app.whenReady().then(async () => {
+  logger.info('SIS OS Electron Platform Initializing...', { electronVersion: process.versions.electron, nodeVersion: process.versions.node });
+  
+  // Initialize Core OS Services
+  await serviceManager.initializeAll();
+  await serviceManager.startAll();
+
   createWindow();
 
   app.on('activate', function () {
@@ -79,6 +81,11 @@ app.whenReady().then(() => {
   });
 });
 
+app.on('before-quit', async () => {
+  await serviceManager.stopAll();
+});
+
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
 });
+

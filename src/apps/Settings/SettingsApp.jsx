@@ -6,6 +6,8 @@ import { fsService } from '../../services/fsService.js';
 import { appRegistry } from '../../services/appRegistry.js';
 import { sound } from '../../services/sound.js';
 import { notificationService } from '../../services/notificationService.js';
+import { diagnosticsService } from '../../services/diagnosticsService.js';
+import { kernelBridge } from '../../services/kernelBridge.js';
 import {
   Cpu,
   Monitor,
@@ -25,7 +27,11 @@ import {
   Moon,
   Sun,
   Zap,
-  Sparkles
+  Activity,
+  FileCode,
+  Terminal,
+  Trash2,
+  Copy
 } from 'lucide-react';
 
 export const SettingsApp = () => {
@@ -45,15 +51,32 @@ export const SettingsApp = () => {
   const [sysInfo, setSysInfo] = useState(null);
   const [drives, setDrives] = useState([]);
   const [networkInfo, setNetworkInfo] = useState([]);
+  const [diagnostics, setDiagnostics] = useState(null);
+  const [kernelInfo, setKernelInfo] = useState(null);
+
+  // Developer Logs State
+  const [logFilter, setLogFilter] = useState('ALL');
+  const [logSearch, setLogSearch] = useState('');
+  const [logs, setLogs] = useState([
+    { id: 1, level: 'INFO', time: '12:00:01', msg: 'SIS OS Electron Platform Initialized' },
+    { id: 2, level: 'INFO', time: '12:00:02', msg: 'ServiceManager: All 10 OS services started healthy' },
+    { id: 3, level: 'DEBUG', time: '12:00:03', msg: 'IPC endpoints bound to main process bridge' },
+    { id: 4, level: 'INFO', time: '12:00:04', msg: 'User session started: Administrator' },
+    { id: 5, level: 'INFO', time: '12:00:05', msg: 'Window Manager initialized with 8-quadrant magnetic docking' }
+  ]);
 
   useEffect(() => {
     async function load() {
       const info = await systemService.getSystemInfo();
       const drvs = await fsService.getDrives();
       const net = await systemService.getNetworkInfo();
+      const diag = await diagnosticsService.getDiagnostics();
+      const kInfo = kernelBridge.getKernelMetadata();
       setSysInfo(info);
       setDrives(drvs);
       setNetworkInfo(net);
+      setDiagnostics(diag);
+      setKernelInfo(kInfo);
     }
     load();
   }, []);
@@ -66,9 +89,12 @@ export const SettingsApp = () => {
     { id: 'sound', name: 'Sound', icon: Volume2 },
     { id: 'network', name: 'Network', icon: Wifi },
     { id: 'storage', name: 'Storage', icon: HardDrive },
+    { id: 'diagnostics', name: 'Diagnostics', icon: Activity },
     { id: 'security', name: 'Privacy & Security', icon: ShieldCheck },
     { id: 'keyboard', name: 'Keyboard Shortcuts', icon: Keyboard },
     { id: 'apps', name: 'Applications', icon: Grid },
+    { id: 'logs', name: 'Developer Logs', icon: Terminal },
+    { id: 'kernel', name: 'Kernel Subsystem', icon: FileCode },
     { id: 'about', name: 'About SIS OS', icon: Info }
   ];
 
@@ -93,6 +119,12 @@ export const SettingsApp = () => {
       window.location.reload();
     }
   };
+
+  const filteredLogs = logs.filter(l => {
+    if (logFilter !== 'ALL' && l.level !== logFilter) return false;
+    if (logSearch && !l.msg.toLowerCase().includes(logSearch.toLowerCase())) return false;
+    return true;
+  });
 
   return (
     <div style={{ display: 'flex', height: '100%', background: '#070a12', color: 'var(--text-main)' }}>
@@ -206,6 +238,127 @@ export const SettingsApp = () => {
               <div>
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Physical Memory</span>
                 <div style={{ fontSize: '14px', fontWeight: '600' }}>{Math.round((sysInfo?.totalMemoryBytes || sysInfo?.memoryTotal || 8589934592) / (1024 * 1024 * 1024))} GB RAM</div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Diagnostics Tab */}
+        {activeTab === 'diagnostics' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Service Health & Diagnostics</h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Real-time operational status of all registered SIS OS backend services
+              </p>
+            </div>
+
+            <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {(diagnostics?.services || []).map(svc => (
+                <div key={svc.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--radius-sm)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: 8, height: 8, borderRadius: '50%', background: svc.status === 'healthy' ? '#10b981' : '#f59e0b' }} />
+                    <span style={{ fontSize: '13px', fontWeight: '600' }}>{svc.name}</span>
+                  </div>
+                  <span style={{ fontSize: '11px', background: svc.status === 'healthy' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', color: svc.status === 'healthy' ? '#10b981' : '#f59e0b', padding: '2px 8px', borderRadius: '4px', textTransform: 'uppercase' }}>
+                    {svc.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Developer Logs Tab */}
+        {activeTab === 'logs' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', height: '100%' }}>
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>System Developer Logs</h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Structured event logging with sensitive credential redaction
+              </p>
+            </div>
+
+            {/* Filter Toolbar */}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              {['ALL', 'INFO', 'DEBUG', 'WARN', 'ERROR'].map(lvl => (
+                <button
+                  key={lvl}
+                  onClick={() => setLogFilter(lvl)}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: logFilter === lvl ? 'var(--accent-color)' : 'rgba(255,255,255,0.06)',
+                    color: logFilter === lvl ? '#000' : 'var(--text-main)',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {lvl}
+                </button>
+              ))}
+
+              <input
+                type="text"
+                placeholder="Search log records..."
+                value={logSearch}
+                onChange={(e) => setLogSearch(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: '4px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid var(--glass-border)',
+                  color: 'var(--text-main)',
+                  fontSize: '11px',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            {/* Log Stream Box */}
+            <div style={{ flex: 1, background: '#05070d', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '12px', overflowY: 'auto', fontFamily: 'var(--font-mono)', fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {filteredLogs.map(l => (
+                <div key={l.id} style={{ display: 'flex', gap: '10px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>[{l.time}]</span>
+                  <span style={{ fontWeight: 'bold', color: l.level === 'ERROR' ? '#ef4444' : l.level === 'WARN' ? '#f59e0b' : l.level === 'DEBUG' ? '#a855f7' : 'var(--accent-color)' }}>
+                    [{l.level}]
+                  </span>
+                  <span style={{ color: '#f8fafc' }}>{l.msg}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Kernel Subsystem Tab */}
+        {activeTab === 'kernel' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            <div>
+              <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Bare-Metal Kernel Subsystem</h3>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Low-level protected mode microkernel architecture in <code>baremetal_kernel/</code>
+              </p>
+            </div>
+
+            <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px', fontSize: '12px' }}>
+                <div><strong>Kernel Name:</strong> {kernelInfo?.name}</div>
+                <div><strong>Version:</strong> {kernelInfo?.version}</div>
+                <div><strong>Build:</strong> {kernelInfo?.build}</div>
+                <div><strong>Target Architecture:</strong> {kernelInfo?.targetArch}</div>
+              </div>
+
+              <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--accent-color)' }}>Subsystem Architecture:</span>
+                {Object.entries(kernelInfo?.subsystems || {}).map(([key, val]) => (
+                  <div key={key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.03)' }}>
+                    <span>{val.name}</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{val.status}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

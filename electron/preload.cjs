@@ -40,6 +40,30 @@ contextBridge.exposeInMainWorld('sisOS', {
     reset: () => ipcRenderer.invoke('settings:reset')
   },
 
+  session: {
+    get: () => ipcRenderer.invoke('session:get'),
+    lock: () => ipcRenderer.invoke('session:lock'),
+    unlock: () => ipcRenderer.invoke('session:unlock')
+  },
+
+  storage: {
+    listVolumes: () => ipcRenderer.invoke('storage:list-volumes'),
+    getVolumeInfo: (mountPoint) => ipcRenderer.invoke('storage:get-volume-info', mountPoint)
+  },
+
+  power: {
+    lock: () => ipcRenderer.invoke('power:lock'),
+    sleep: () => ipcRenderer.invoke('power:sleep'),
+    restart: () => ipcRenderer.invoke('power:restart'),
+    shutdown: () => ipcRenderer.invoke('power:shutdown')
+  },
+
+  diagnostics: {
+    get: () => ipcRenderer.invoke('diagnostics:get'),
+    checkPermission: (appId, permission) => ipcRenderer.invoke('security:check-permission', { appId, permission }),
+    getResourceSnapshot: () => ipcRenderer.invoke('resources:get-snapshot')
+  },
+
   windows: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),
