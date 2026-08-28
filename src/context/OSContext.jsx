@@ -1,27 +1,18 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { vfs } from '../services/vfs';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { appRegistry } from '../services/appRegistry';
+import { settingsService } from '../services/settingsService';
+import { notificationService } from '../services/notificationService';
 import { sound } from '../services/sound';
+import { logger } from '../services/logger';
 
 const OSContext = createContext();
 
-const DEFAULT_APPS = {
-  fileManager: { name: 'File Explorer', icon: 'Folder', title: 'File Explorer' },
-  terminal: { name: 'Terminal', icon: 'Terminal', title: 'SIS Shell' },
-  textEditor: { name: 'Text Editor', icon: 'FileText', title: 'SIS Code' },
-  settings: { name: 'Settings', icon: 'Settings', title: 'Settings' },
-  taskManager: { name: 'Task Manager', icon: 'Activity', title: 'Task Manager' },
-  browser: { name: 'Browser', icon: 'Globe', title: 'SIS Web Browser' },
-  calculator: { name: 'Calculator', icon: 'Calculator', title: 'Calculator' },
-  paint: { name: 'Canvas Paint', icon: 'Palette', title: 'SIS Paint' },
-  snake: { name: 'Snake Arcade', icon: 'Gamepad2', title: 'Retro Snake Game' }
-};
-
 export const OSProvider = ({ children }) => {
-  const [bootState, setBootState] = useState('booting'); // booting -> locked -> desktop
-  const [theme, setTheme] = useState(() => localStorage.getItem('SIS_THEME') || 'dark');
-  const [wallpaper, setWallpaper] = useState(() => localStorage.getItem('SIS_WALLPAPER') || 'dynamic');
-  const [accentColor, setAccentColor] = useState('#00f2fe');
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [bootState, setBootState] = useState('booting'); // 'booting' | 'locked' | 'desktop'
+  const [theme, setTheme] = useState(() => settingsService.get('theme'));
+  const [wallpaper, setWallpaper] = useState(() => settingsService.get('wallpaper'));
+  const [accentColor, setAccentColor] = useState(() => settingsService.get('accentColor'));
+  const [soundEnabled, setSoundEnabled] = useState(() => settingsService.get('soundEnabled'));
 
   const [windows, setWindows] = useState([]);
   const [activeWindowId, setActiveWindowId] = useState(null);
@@ -29,114 +20,173 @@ export const OSProvider = ({ children }) => {
 
   const [isStartOpen, setIsStartOpen] = useState(false);
   const [isControlOpen, setIsControlOpen] = useState(false);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isAltTabOpen, setIsAltTabOpen] = useState(false);
+  const [altTabActiveIndex, setAltTabActiveIndex] = useState(0);
+
   const [contextMenu, setContextMenu] = useState(null);
+  const [notifications, setNotifications] = useState([]);
 
-  // Apply theme to document element
+  const showDesktopRef = useRef({ isShowing: false, previousStates: new Map() });
+
+  // Subscribe to settings changes
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('SIS_THEME', theme);
-  }, [theme]);
+    const unsub = settingsService.subscribe((key, val) => {
+      if (key === 'theme' || key === '*') setTheme(settingsService.get('theme'));
+      if (key === 'wallpaper' || key === '*') setWallpaper(settingsService.get('wallpaper'));
+      if (key === 'accentColor' || key === '*') setAccentColor(settingsService.get('accentColor'));
+      if (key === 'soundEnabled' || key === '*') setSoundEnabled(settingsService.get('soundEnabled'));
+    });
+    return unsub;
+  }, []);
 
-  // Apply wallpaper preference
+  // Subscribe to notification updates
   useEffect(() => {
-    localStorage.setItem('SIS_WALLPAPER', wallpaper);
-  }, [wallpaper]);
+    const unsub = notificationService.subscribe((list) => {
+      setNotifications(list);
+    });
+    return unsub;
+  }, []);
 
-  const openWindow = (appName, props = {}, customTitle = null, customIcon = null) => {
-    soundEnabled && sound.playClick();
-    
-    // Check if window of appName is already open (if single instance preferred)
-    const existing = windows.find(w => w.appName === appName && !w.props?.filePath);
+  const openWindow = useCallback((appId, props = {}, customTitle = null, customIcon = null) => {
+    if (soundEnabled) sound.playClick();
+    logger.info('OSContext.openWindow', { appId, props });
+
+    const appDef = appRegistry.getById(appId) || {
+      id: appId,
+      name: appId,
+      title: customTitle || appId,
+      icon: customIcon || 'AppWindow',
+      defaultWidth: 780,
+      defaultHeight: 520,
+      minWidth: 400,
+      minHeight: 300
+    };
+
+    // If single instance and already open with same props, focus it
+    const existing = windows.find(w => w.appName === appId && !w.props?.filePath);
     if (existing) {
       focusWindow(existing.id);
       if (existing.minimized) {
         restoreWindow(existing.id);
       }
+      setIsStartOpen(false);
+      setIsSearchOpen(false);
       return;
     }
 
-    const appDef = DEFAULT_APPS[appName] || { name: appName, icon: 'AppWindow', title: appName };
-    const newZ = topZIndex + 1;
-    setTopZIndex(newZ);
+    setTopZIndex(prev => {
+      const nextZ = prev + 1;
+      const windowId = `${appId}_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+      
+      const newWindow = {
+        id: windowId,
+        appName: appId,
+        title: customTitle || appDef.title,
+        icon: customIcon || appDef.icon,
+        props,
+        x: Math.max(40, 80 + (windows.length * 35) % 250),
+        y: Math.max(30, 60 + (windows.length * 35) % 180),
+        width: appDef.defaultWidth || 780,
+        height: appDef.defaultHeight || 520,
+        minWidth: appDef.minWidth || 360,
+        minHeight: appDef.minHeight || 260,
+        minimized: false,
+        maximized: false,
+        snapState: 'none',
+        zIndex: nextZ
+      };
 
-    const windowId = `${appName}-${Date.now()}`;
-    const newWindow = {
-      id: windowId,
-      appName,
-      title: customTitle || appDef.title,
-      icon: customIcon || appDef.icon,
-      props,
-      x: 60 + (windows.length * 30) % 200,
-      y: 50 + (windows.length * 30) % 150,
-      width: 780,
-      height: 520,
-      minimized: false,
-      maximized: false,
-      zIndex: newZ
-    };
+      setWindows(curr => [...curr, newWindow]);
+      setActiveWindowId(windowId);
+      return nextZ;
+    });
 
-    setWindows(prev => [...prev, newWindow]);
-    setActiveWindowId(windowId);
     setIsStartOpen(false);
-  };
+    setIsSearchOpen(false);
+  }, [windows, soundEnabled]);
 
-  const closeWindow = (id) => {
-    soundEnabled && sound.playClick();
-    setWindows(prev => prev.filter(w => w.id !== id));
-    if (activeWindowId === id) {
-      const remaining = windows.filter(w => w.id !== id);
-      if (remaining.length > 0) {
-        const highest = remaining.reduce((prev, curr) => curr.zIndex > prev.zIndex ? curr : prev, remaining[0]);
-        setActiveWindowId(highest.id);
-      } else {
-        setActiveWindowId(null);
+  const closeWindow = useCallback((id) => {
+    if (soundEnabled) sound.playClick();
+    logger.info('OSContext.closeWindow', { id });
+    
+    setWindows(prev => {
+      const next = prev.filter(w => w.id !== id);
+      if (activeWindowId === id) {
+        if (next.length > 0) {
+          const topWin = next.reduce((acc, curr) => curr.zIndex > acc.zIndex ? curr : acc, next[0]);
+          setActiveWindowId(topWin.id);
+        } else {
+          setActiveWindowId(null);
+        }
       }
-    }
-  };
+      return next;
+    });
+  }, [activeWindowId, soundEnabled]);
 
-  const focusWindow = (id) => {
+  const focusWindow = useCallback((id) => {
     if (activeWindowId === id) return;
-    const newZ = topZIndex + 1;
-    setTopZIndex(newZ);
-    setActiveWindowId(id);
-    setWindows(prev => prev.map(w => w.id === id ? { ...w, zIndex: newZ, minimized: false } : w));
-  };
+    setTopZIndex(prev => {
+      const nextZ = prev + 1;
+      setActiveWindowId(id);
+      setWindows(curr => curr.map(w => w.id === id ? { ...w, zIndex: nextZ, minimized: false } : w));
+      return nextZ;
+    });
+  }, [activeWindowId]);
 
-  const minimizeWindow = (id) => {
-    soundEnabled && sound.playSnap();
+  const minimizeWindow = useCallback((id) => {
+    if (soundEnabled) sound.playSnap();
     setWindows(prev => prev.map(w => w.id === id ? { ...w, minimized: true } : w));
-    if (activeWindowId === id) {
-      setActiveWindowId(null);
-    }
-  };
+    setActiveWindowId(curr => (curr === id ? null : curr));
+  }, [soundEnabled]);
 
-  const maximizeWindow = (id) => {
-    soundEnabled && sound.playSnap();
-    setWindows(prev => prev.map(w => w.id === id ? { ...w, maximized: !w.maximized } : w));
-  };
+  const maximizeWindow = useCallback((id) => {
+    if (soundEnabled) sound.playSnap();
+    setWindows(prev => prev.map(w => w.id === id ? { ...w, maximized: !w.maximized, snapState: 'none' } : w));
+  }, [soundEnabled]);
 
-  const restoreWindow = (id) => {
+  const restoreWindow = useCallback((id) => {
     setWindows(prev => prev.map(w => w.id === id ? { ...w, minimized: false } : w));
     focusWindow(id);
-  };
+  }, [focusWindow]);
 
-  const toggleStartMenu = () => {
-    soundEnabled && sound.playClick();
-    setIsStartOpen(prev => !prev);
-    setIsControlOpen(false);
-  };
+  const snapWindow = useCallback((id, snapState) => {
+    if (soundEnabled) sound.playSnap();
+    setWindows(prev => prev.map(w => w.id === id ? { ...w, snapState, maximized: false } : w));
+  }, [soundEnabled]);
 
-  const toggleControlCenter = () => {
-    soundEnabled && sound.playClick();
-    setIsControlOpen(prev => !prev);
-    setIsStartOpen(false);
-  };
+  const toggleShowDesktop = useCallback(() => {
+    if (!showDesktopRef.current.isShowing) {
+      // Minimize all and store previous states
+      const map = new Map();
+      windows.forEach(w => map.set(w.id, w.minimized));
+      showDesktopRef.current = { isShowing: true, previousStates: map };
+      setWindows(prev => prev.map(w => ({ ...w, minimized: true })));
+      setActiveWindowId(null);
+    } else {
+      // Restore previous states
+      const map = showDesktopRef.current.previousStates;
+      setWindows(prev => prev.map(w => ({ ...w, minimized: map.get(w.id) ?? false })));
+      showDesktopRef.current = { isShowing: false, previousStates: new Map() };
+    }
+  }, [windows]);
+
+  const cycleAltTab = useCallback((direction = 1) => {
+    if (windows.length === 0) return;
+    setAltTabActiveIndex(prev => {
+      const nextIndex = (prev + direction + windows.length) % windows.length;
+      const targetWin = windows[nextIndex];
+      if (targetWin) focusWindow(targetWin.id);
+      return nextIndex;
+    });
+  }, [windows, focusWindow]);
 
   const handleContextMenu = (e, items = []) => {
     e.preventDefault();
     setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x: Math.min(e.clientX, window.innerWidth - 200),
+      y: Math.min(e.clientY, window.innerHeight - 240),
       items
     });
   };
@@ -151,13 +201,13 @@ export const OSProvider = ({ children }) => {
         bootState,
         setBootState,
         theme,
-        setTheme,
+        setTheme: (t) => settingsService.set('theme', t),
         wallpaper,
-        setWallpaper,
+        setWallpaper: (wp) => settingsService.set('wallpaper', wp),
         accentColor,
-        setAccentColor,
+        setAccentColor: (c) => settingsService.set('accentColor', c),
         soundEnabled,
-        setSoundEnabled,
+        setSoundEnabled: (s) => settingsService.set('soundEnabled', s),
         windows,
         activeWindowId,
         openWindow,
@@ -166,16 +216,24 @@ export const OSProvider = ({ children }) => {
         minimizeWindow,
         maximizeWindow,
         restoreWindow,
+        snapWindow,
+        toggleShowDesktop,
         isStartOpen,
-        toggleStartMenu,
         setIsStartOpen,
         isControlOpen,
-        toggleControlCenter,
         setIsControlOpen,
+        isNotificationOpen,
+        setIsNotificationOpen,
+        isSearchOpen,
+        setIsSearchOpen,
+        isAltTabOpen,
+        setIsAltTabOpen,
+        altTabActiveIndex,
+        cycleAltTab,
         contextMenu,
         handleContextMenu,
         closeContextMenu,
-        vfs
+        notifications
       }}
     >
       {children}
