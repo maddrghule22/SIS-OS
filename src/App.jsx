@@ -20,6 +20,8 @@ import { CalculatorApp } from './apps/Calculator/CalculatorApp';
 import { PaintApp } from './apps/PaintApp';
 import { SnakeApp } from './apps/SnakeApp';
 import { BrowserApp } from './apps/BrowserApp';
+import { MediaPlayerApp } from './apps/MediaPlayer/MediaPlayerApp';
+import { NetworkInspectorApp } from './apps/NetworkInspector/NetworkInspectorApp';
 
 const AppContent = () => {
   const { bootState, windows } = useOS();
@@ -51,6 +53,10 @@ const AppContent = () => {
         return <SnakeApp />;
       case 'browser':
         return <BrowserApp />;
+      case 'mediaPlayer':
+        return <MediaPlayerApp />;
+      case 'networkInspector':
+        return <NetworkInspectorApp />;
       default:
         return <div style={{ padding: 20 }}>Application Component Not Found: {win.appName}</div>;
     }

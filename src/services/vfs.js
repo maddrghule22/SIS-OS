@@ -48,21 +48,25 @@ class VFSEngine {
 
   loadFromStorage() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        return JSON.parse(stored);
+      if (typeof localStorage !== 'undefined') {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          return JSON.parse(stored);
+        }
       }
     } catch (e) {
-      console.warn('VFS storage load failed, fallback to initial state', e);
+      // ignore
     }
     return { ...INITIAL_VFS };
   }
 
   saveToStorage() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.fs));
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.fs));
+      }
     } catch (e) {
-      console.error('VFS storage save error:', e);
+      // ignore
     }
   }
 

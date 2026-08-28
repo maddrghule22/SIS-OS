@@ -125,6 +125,36 @@ export const APPLICATION_REGISTRY = [
     keywords: ['browser', 'web', 'internet', 'search', 'google', 'wikipedia', 'html']
   },
   {
+    id: 'mediaPlayer',
+    name: 'Media Player',
+    title: 'SIS Media & Sound Player',
+    icon: 'Music',
+    category: 'media',
+    color: '#00f2fe',
+    desc: 'Stream and play audio tracks with animated visualizer',
+    defaultWidth: 480,
+    defaultHeight: 520,
+    minWidth: 360,
+    minHeight: 400,
+    pinnedByDefault: false,
+    keywords: ['music', 'audio', 'media', 'player', 'sound', 'mp3', 'tracks']
+  },
+  {
+    id: 'networkInspector',
+    name: 'Network',
+    title: 'Network & Connectivity Inspector',
+    icon: 'Wifi',
+    category: 'utilities',
+    color: '#10b981',
+    desc: 'Inspect network interfaces, IP addresses, and ping latency',
+    defaultWidth: 640,
+    defaultHeight: 480,
+    minWidth: 440,
+    minHeight: 340,
+    pinnedByDefault: false,
+    keywords: ['network', 'wifi', 'internet', 'ip', 'ping', 'latency', 'adapter']
+  },
+  {
     id: 'snake',
     name: 'Snake Arcade',
     title: 'Retro Snake Arcade Game',
