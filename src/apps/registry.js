@@ -7,6 +7,7 @@ import { TaskManagerApp } from './SystemMonitor/TaskManagerApp.jsx';
 import { SettingsApp } from './Settings/SettingsApp.jsx';
 import { TextEditorApp } from './TextEditor/TextEditorApp.jsx';
 import { CalculatorApp } from './Calculator/CalculatorApp.jsx';
+import { AboutApp } from './About/AboutApp.jsx';
 import { PaintApp } from './PaintApp.jsx';
 import { SnakeApp } from './SnakeApp.jsx';
 import { BrowserApp } from './BrowserApp.jsx';
@@ -20,6 +21,7 @@ export const APP_COMPONENTS = {
   settings: SettingsApp,
   textEditor: TextEditorApp,
   calculator: CalculatorApp,
+  about: AboutApp,
   paint: PaintApp,
   snake: SnakeApp,
   browser: BrowserApp,

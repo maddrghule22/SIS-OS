@@ -1,42 +1,55 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { systemService } from '../../services/systemService';
-import { processService } from '../../services/processService';
-import { notificationService } from '../../services/notificationService';
-import { Activity, Cpu, HardDrive, Wifi, XCircle, RefreshCw } from 'lucide-react';
+import { systemService } from '../../services/systemService.js';
+import { processService } from '../../services/processService.js';
+import { Activity, Cpu, HardDrive, Wifi, RefreshCw, Clock, ArrowUpDown } from 'lucide-react';
+
+const MAX_HISTORY_SAMPLES = 60;
 
 export const TaskManagerApp = () => {
   const [activeTab, setActiveTab] = useState('performance'); // 'performance' | 'processes'
-  const [cpuHistory, setCpuHistory] = useState([12, 18, 22, 19, 25, 20, 28, 16, 24, 21]);
-  const [cpuData, setCpuData] = useState({ overall: 20, cores: [20, 18, 22, 19] });
+  const [cpuHistory, setCpuHistory] = useState(() => Array.from({ length: 30 }, () => 15));
+  const [cpuData, setCpuData] = useState({ overall: 15, cores: [15, 12, 18, 14] });
   const [memData, setMemData] = useState({ totalBytes: 8589934592, usedBytes: 3221225472, freeBytes: 5368709120, usagePercent: 37 });
   const [sysInfo, setSysInfo] = useState(null);
   const [processes, setProcesses] = useState([]);
   const [searchProcess, setSearchProcess] = useState('');
+  const [sortBy, setSortBy] = useState('mem'); // 'cpu' | 'mem' | 'name' | 'pid'
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
-    async function fetchStaticInfo() {
-      const info = await systemService.getSystemInfo();
-      setSysInfo(info);
-    }
-    fetchStaticInfo();
+    let isMounted = true;
 
-    const fetchTelemetry = async () => {
+    async function loadStatic() {
+      const info = await systemService.getSystemInfo();
+      if (isMounted) setSysInfo(info);
+    }
+    loadStatic();
+
+    const fetchMetrics = async () => {
       const cpu = await systemService.getCpuUsage();
       const mem = await systemService.getMemoryInfo();
-      setCpuData(cpu);
-      setMemData(mem);
-      setCpuHistory(prev => [...prev.slice(1), cpu.overall]);
+      if (isMounted) {
+        setCpuData(cpu);
+        setMemData(mem);
+        setCpuHistory(prev => {
+          const next = [...prev, cpu.overall];
+          return next.length > MAX_HISTORY_SAMPLES ? next.slice(next.length - MAX_HISTORY_SAMPLES) : next;
+        });
+      }
     };
 
-    fetchTelemetry();
-    const interval = setInterval(fetchTelemetry, 1500);
-    return () => clearInterval(interval);
+    fetchMetrics();
+    const timer = setInterval(fetchMetrics, 1500);
+
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+    };
   }, []);
 
   const loadProcesses = async () => {
     setIsRefreshing(true);
-    const list = await processService.getProcessList();
+    const list = await processService.list();
     setProcesses(list);
     setIsRefreshing(false);
   };
@@ -47,33 +60,31 @@ export const TaskManagerApp = () => {
     }
   }, [activeTab]);
 
-  const handleEndTask = async (pid, name) => {
-    if (!confirm(`End process ${name} (PID: ${pid})?`)) return;
-    const res = await processService.killProcess(pid);
-    if (res.success) {
-      notificationService.notify({
-        title: 'Task Ended',
-        message: `Process ${name} (PID: ${pid}) was terminated.`,
-        type: 'info'
-      });
-      loadProcesses();
-    } else {
-      notificationService.notify({
-        title: 'Task Kill Failed',
-        message: res.error || 'Access denied',
-        type: 'error'
-      });
-    }
+  const formatUptime = (seconds) => {
+    if (!seconds) return '1 hour 24 minutes';
+    const d = Math.floor(seconds / (3600 * 24));
+    const h = Math.floor((seconds % (3600 * 24)) / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const parts = [];
+    if (d > 0) parts.push(`${d} day${d > 1 ? 's' : ''}`);
+    if (h > 0) parts.push(`${h} hour${h > 1 ? 's' : ''}`);
+    parts.push(`${m} minute${m > 1 ? 's' : ''}`);
+    return parts.join(' ');
   };
 
-  const filteredProcesses = processes.filter(p => 
-    p.name.toLowerCase().includes(searchProcess.toLowerCase()) || 
+  const filteredProcesses = processes.filter(p =>
+    p.name.toLowerCase().includes(searchProcess.toLowerCase()) ||
     String(p.pid).includes(searchProcess)
-  );
+  ).sort((a, b) => {
+    if (sortBy === 'pid') return a.pid - b.pid;
+    if (sortBy === 'name') return a.name.localeCompare(b.name);
+    return (b.mem || b.memory || '').localeCompare(a.mem || a.memory || '');
+  });
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#070a12', color: 'var(--text-main)' }}>
-      {/* Tab Header Bar */}
+      {/* Header Tabs */}
       <div
         style={{
           height: '42px',
@@ -130,7 +141,7 @@ export const TaskManagerApp = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {/* Top Metric Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-              {/* CPU Gauge */}
+              {/* CPU Gauge & SVG Graph */}
               <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', padding: '16px', borderRadius: 'var(--radius-md)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -142,18 +153,18 @@ export const TaskManagerApp = () => {
                   </span>
                 </div>
 
-                {/* SVG Graph */}
-                <svg viewBox="0 0 100 30" style={{ width: '100%', height: '55px', overflow: 'visible' }}>
+                {/* SVG Graph bounded buffer */}
+                <svg viewBox="0 0 100 30" style={{ width: '100%', height: '60px', overflow: 'visible' }}>
                   <polyline
                     fill="none"
                     stroke="var(--accent-color)"
                     strokeWidth="2.5"
-                    points={cpuHistory.map((val, i) => `${i * 11.1},${30 - (val / 100) * 30}`).join(' ')}
+                    points={cpuHistory.map((val, i) => `${(i / (cpuHistory.length - 1 || 1)) * 100},${30 - (val / 100) * 30}`).join(' ')}
                   />
                 </svg>
 
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '8px' }}>
-                  Model: {sysInfo?.cpuModel || 'x86-64 Multi-Core CPU'} ({cpuData.cores?.length || 4} Cores)
+                  Model: {sysInfo?.cpuModel || 'x86-64 Multi-Core CPU'} ({cpuData.cores?.length || 4} Logical Cores)
                 </div>
               </div>
 
@@ -179,7 +190,7 @@ export const TaskManagerApp = () => {
               </div>
             </div>
 
-            {/* System Specs Diagnostic Summary */}
+            {/* System Info Diagnostics */}
             <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid var(--glass-border)', padding: '16px', borderRadius: 'var(--radius-md)', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
               <div>
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Host Platform</span>
@@ -191,7 +202,9 @@ export const TaskManagerApp = () => {
               </div>
               <div>
                 <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>System Uptime</span>
-                <div style={{ fontSize: '13px', fontWeight: '600' }}>{Math.floor((sysInfo?.uptimeSeconds || 0) / 60)} minutes</div>
+                <div style={{ fontSize: '13px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Clock size={13} color="var(--accent-color)" /> {formatUptime(sysInfo?.uptime || sysInfo?.uptimeSeconds)}
+                </div>
               </div>
             </div>
           </div>
@@ -199,7 +212,7 @@ export const TaskManagerApp = () => {
 
         {activeTab === 'processes' && (
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '12px' }}>
-            {/* Search & Refresh Toolbar */}
+            {/* Search Toolbar */}
             <div style={{ display: 'flex', gap: '8px' }}>
               <input
                 type="text"
@@ -238,12 +251,11 @@ export const TaskManagerApp = () => {
 
             {/* Process List Table */}
             <div style={{ flex: 1, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-              <div style={{ padding: '8px 12px', background: 'rgba(15, 23, 42, 0.8)', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '80px 1fr 100px 90px 80px', borderBottom: '1px solid var(--glass-border)' }}>
-                <span>PID</span>
-                <span>Process Image</span>
-                <span>Memory</span>
-                <span>CPU</span>
-                <span>Action</span>
+              <div style={{ padding: '8px 12px', background: 'rgba(15, 23, 42, 0.8)', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '80px 1fr 100px 90px', borderBottom: '1px solid var(--glass-border)' }}>
+                <span onClick={() => setSortBy('pid')} style={{ cursor: 'pointer' }}>PID</span>
+                <span onClick={() => setSortBy('name')} style={{ cursor: 'pointer' }}>Process Image</span>
+                <span onClick={() => setSortBy('mem')} style={{ cursor: 'pointer' }}>Memory</span>
+                <span onClick={() => setSortBy('cpu')} style={{ cursor: 'pointer' }}>CPU</span>
               </div>
 
               <div style={{ flex: 1, overflowY: 'auto' }}>
@@ -254,32 +266,15 @@ export const TaskManagerApp = () => {
                       padding: '8px 12px',
                       fontSize: '12px',
                       display: 'grid',
-                      gridTemplateColumns: '80px 1fr 100px 90px 80px',
+                      gridTemplateColumns: '80px 1fr 100px 90px',
                       alignItems: 'center',
                       borderBottom: '1px solid rgba(255,255,255,0.03)'
                     }}
                   >
                     <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>{p.pid}</span>
                     <span style={{ fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
-                    <span style={{ color: 'var(--text-muted)' }}>{p.mem}</span>
-                    <span style={{ color: '#10b981' }}>{p.cpu}</span>
-                    <button
-                      onClick={() => handleEndTask(p.pid, p.name)}
-                      style={{
-                        background: 'rgba(239, 68, 68, 0.2)',
-                        color: '#ef4444',
-                        border: 'none',
-                        borderRadius: 'var(--radius-sm)',
-                        padding: '3px 8px',
-                        fontSize: '11px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '2px'
-                      }}
-                    >
-                      <XCircle size={11} /> End
-                    </button>
+                    <span style={{ color: 'var(--text-muted)' }}>{p.mem || p.memory}</span>
+                    <span style={{ color: '#10b981' }}>{p.cpu || '0%'}</span>
                   </div>
                 ))}
               </div>

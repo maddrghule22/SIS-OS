@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { fsService } from '../../services/fsService';
-import { notificationService } from '../../services/notificationService';
-import { Save, FolderOpen, Plus, FileCode, Check, X } from 'lucide-react';
+import { fsService } from '../../services/fsService.js';
+import { notificationService } from '../../services/notificationService.js';
+import { Save, FolderOpen, Plus, FileCode, Check, X, AlertTriangle } from 'lucide-react';
 
 export const TextEditorApp = ({ props = {} }) => {
   const [tabs, setTabs] = useState([
     {
       id: 'tab_1',
-      filePath: props.filePath || '/home/user/Desktop/Welcome.txt',
-      name: props.filePath ? props.filePath.split(/[/\\]/).pop() : 'Welcome.txt',
+      filePath: props.filePath || null,
+      name: props.filePath ? props.filePath.split(/[/\\]/).pop() : 'Untitled-1.txt',
       content: '',
       isDirty: false
     }
@@ -16,22 +16,29 @@ export const TextEditorApp = ({ props = {} }) => {
   const [activeTabId, setActiveTabId] = useState('tab_1');
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const [isSaved, setIsSaved] = useState(false);
+  const [tabClosingWithUnsaved, setTabClosingWithUnsaved] = useState(null);
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
 
   useEffect(() => {
-    async function loadContent() {
-      if (activeTab?.filePath) {
+    async function loadInitial() {
+      if (props.filePath) {
         try {
-          const data = await fsService.readFile(activeTab.filePath);
-          setTabs(prev => prev.map(t => t.id === activeTab.id ? { ...t, content: data, isDirty: false } : t));
-        } catch (err) {
-          console.warn('Could not read file:', err.message);
-        }
+          const data = await fsService.readFile(props.filePath);
+          setTabs([
+            {
+              id: 'tab_1',
+              filePath: props.filePath,
+              name: props.filePath.split(/[/\\]/).pop(),
+              content: data,
+              isDirty: false
+            }
+          ]);
+        } catch (_) {}
       }
     }
-    loadContent();
-  }, [activeTab?.filePath]);
+    loadInitial();
+  }, [props.filePath]);
 
   const handleTextChange = (text) => {
     setTabs(prev => prev.map(t => t.id === activeTabId ? { ...t, content: text, isDirty: true } : t));
@@ -42,7 +49,7 @@ export const TextEditorApp = ({ props = {} }) => {
     try {
       let targetPath = activeTab.filePath;
       if (!targetPath) {
-        const home = await fsService.getUserHome();
+        const home = await fsService.getHomeDirectory();
         const sep = home.includes('\\') ? '\\' : '/';
         targetPath = prompt('Enter save file path:', `${home}${sep}${activeTab.name}`);
         if (!targetPath) return;
@@ -60,12 +67,12 @@ export const TextEditorApp = ({ props = {} }) => {
       setTimeout(() => setIsSaved(false), 2000);
       notificationService.notify({ title: 'File Saved', message: targetPath, type: 'success' });
     } catch (err) {
-      alert(`Save error: ${err.message}`);
+      notificationService.notify({ title: 'Save Error', message: err.message, type: 'error' });
     }
   };
 
   const handleOpenFile = async () => {
-    const home = await fsService.getUserHome();
+    const home = await fsService.getHomeDirectory();
     const filePath = prompt('Enter path of file to open:', home);
     if (!filePath) return;
 
@@ -81,7 +88,7 @@ export const TextEditorApp = ({ props = {} }) => {
       setTabs(prev => [...prev, newTab]);
       setActiveTabId(newTab.id);
     } catch (err) {
-      alert(`Failed to open file: ${err.message}`);
+      notificationService.notify({ title: 'Open File Error', message: err.message, type: 'error' });
     }
   };
 
@@ -97,9 +104,26 @@ export const TextEditorApp = ({ props = {} }) => {
     setActiveTabId(newTab.id);
   };
 
-  const handleCloseTab = (id, e) => {
-    e.stopPropagation();
-    if (tabs.length === 1) return;
+  const requestCloseTab = (tab, e) => {
+    e?.stopPropagation();
+    if (tab.isDirty) {
+      setTabClosingWithUnsaved(tab);
+    } else {
+      performCloseTab(tab.id);
+    }
+  };
+
+  const performCloseTab = (id) => {
+    if (tabs.length === 1) {
+      setTabs([{
+        id: `tab_${Date.now()}`,
+        filePath: null,
+        name: 'Untitled-1.txt',
+        content: '',
+        isDirty: false
+      }]);
+      return;
+    }
     const remaining = tabs.filter(t => t.id !== id);
     setTabs(remaining);
     if (activeTabId === id) {
@@ -122,9 +146,15 @@ export const TextEditorApp = ({ props = {} }) => {
     <div
       style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090d16', color: 'var(--text-main)' }}
       onKeyDown={(e) => {
-        if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();
           handleSave();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
+          e.preventDefault();
+          handleNewTab();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
+          e.preventDefault();
+          handleOpenFile();
         }
       }}
     >
@@ -163,21 +193,19 @@ export const TextEditorApp = ({ props = {} }) => {
               >
                 <FileCode size={13} color="var(--accent-color)" />
                 <span>{tab.name}{tab.isDirty ? ' •' : ''}</span>
-                {tabs.length > 1 && (
-                  <button
-                    onClick={(e) => handleCloseTab(tab.id, e)}
-                    style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
-                  >
-                    <X size={12} />
-                  </button>
-                )}
+                <button
+                  onClick={(e) => requestCloseTab(tab, e)}
+                  style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0 }}
+                >
+                  <X size={12} />
+                </button>
               </div>
             );
           })}
           <button
             onClick={handleNewTab}
             style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}
-            title="New File"
+            title="New File (Ctrl+N)"
           >
             <Plus size={14} />
           </button>
@@ -199,6 +227,7 @@ export const TextEditorApp = ({ props = {} }) => {
               alignItems: 'center',
               gap: '4px'
             }}
+            title="Open Document (Ctrl+O)"
           >
             <FolderOpen size={13} /> Open
           </button>
@@ -217,6 +246,7 @@ export const TextEditorApp = ({ props = {} }) => {
               alignItems: 'center',
               gap: '4px'
             }}
+            title="Save Document (Ctrl+S)"
           >
             {isSaved ? <Check size={13} /> : <Save size={13} />}
             {isSaved ? 'Saved!' : 'Save'}
@@ -288,6 +318,70 @@ export const TextEditorApp = ({ props = {} }) => {
         <span>Ln {cursorPos.line}, Col {cursorPos.col} | {activeTab?.content?.length || 0} characters</span>
         <span>{activeTab?.filePath || 'Unsaved Document'} (UTF-8)</span>
       </div>
+
+      {/* Unsaved Changes Confirmation Modal */}
+      {tabClosingWithUnsaved && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 999999,
+            background: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
+          }}
+        >
+          <div
+            style={{
+              width: '380px',
+              background: 'var(--menu-bg)',
+              border: '1px solid var(--glass-border)',
+              borderRadius: 'var(--radius-md)',
+              padding: '16px',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.7)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#f59e0b', marginBottom: '8px' }}>
+              <AlertTriangle size={22} />
+              <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Unsaved Changes</span>
+            </div>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+              Do you want to save the changes you made to <strong>{tabClosingWithUnsaved.name}</strong>?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                onClick={() => setTabClosingWithUnsaved(null)}
+                style={{ padding: '6px 12px', background: 'rgba(255,255,255,0.1)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-sm)', color: '#fff', fontSize: '12px', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const id = tabClosingWithUnsaved.id;
+                  setTabClosingWithUnsaved(null);
+                  performCloseTab(id);
+                }}
+                style={{ padding: '6px 12px', background: 'rgba(239,68,68,0.2)', border: '1px solid #ef4444', borderRadius: 'var(--radius-sm)', color: '#f87171', fontSize: '12px', cursor: 'pointer' }}
+              >
+                Don't Save
+              </button>
+              <button
+                onClick={async () => {
+                  await handleSave();
+                  const id = tabClosingWithUnsaved.id;
+                  setTabClosingWithUnsaved(null);
+                  performCloseTab(id);
+                }}
+                style={{ padding: '6px 14px', background: 'var(--accent-color)', border: 'none', borderRadius: 'var(--radius-sm)', color: '#000', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer' }}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
