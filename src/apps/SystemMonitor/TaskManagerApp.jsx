@@ -1,17 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { systemService } from '../../services/systemService.js';
 import { processService } from '../../services/processService.js';
-import { Activity, Cpu, HardDrive, Wifi, RefreshCw, Clock, ArrowUpDown } from 'lucide-react';
+import { virtualProcessService } from '../../services/virtualProcessService.js';
+import { Activity, Cpu, HardDrive, Wifi, RefreshCw, Clock, ArrowUpDown, Terminal as TermIcon, Trash2 } from 'lucide-react';
 
 const MAX_HISTORY_SAMPLES = 60;
 
 export const TaskManagerApp = () => {
-  const [activeTab, setActiveTab] = useState('performance'); // 'performance' | 'processes'
+  const [activeTab, setActiveTab] = useState('performance'); // 'performance' | 'processes' | 'virtual'
   const [cpuHistory, setCpuHistory] = useState(() => Array.from({ length: 30 }, () => 15));
   const [cpuData, setCpuData] = useState({ overall: 15, cores: [15, 12, 18, 14] });
   const [memData, setMemData] = useState({ totalBytes: 8589934592, usedBytes: 3221225472, freeBytes: 5368709120, usagePercent: 37 });
   const [sysInfo, setSysInfo] = useState(null);
   const [processes, setProcesses] = useState([]);
+  const [vProcesses, setVProcesses] = useState(() => virtualProcessService.listProcesses());
   const [searchProcess, setSearchProcess] = useState('');
   const [sortBy, setSortBy] = useState('mem'); // 'cpu' | 'mem' | 'name' | 'pid'
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -59,6 +61,13 @@ export const TaskManagerApp = () => {
       loadProcesses();
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    const unsub = virtualProcessService.subscribe(updated => {
+      setVProcesses(updated);
+    });
+    return unsub;
+  }, []);
 
   const formatUptime = (seconds) => {
     if (!seconds) return '1 hour 24 minutes';
@@ -132,6 +141,25 @@ export const TaskManagerApp = () => {
           }}
         >
           <Cpu size={15} /> Processes ({processes.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab('virtual')}
+          style={{
+            background: activeTab === 'virtual' ? 'rgba(0, 242, 254, 0.15)' : 'transparent',
+            border: 'none',
+            borderBottom: activeTab === 'virtual' ? '2px solid var(--accent-color)' : '2px solid transparent',
+            color: activeTab === 'virtual' ? 'var(--accent-color)' : 'var(--text-muted)',
+            fontSize: '13px',
+            fontWeight: '600',
+            cursor: 'pointer',
+            padding: '8px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <TermIcon size={15} /> Virtual Tasks ({vProcesses.length})
         </button>
       </div>
 
@@ -275,6 +303,98 @@ export const TaskManagerApp = () => {
                     <span style={{ fontWeight: '500', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                     <span style={{ color: 'var(--text-muted)' }}>{p.mem || p.memory}</span>
                     <span style={{ color: '#10b981' }}>{p.cpu || '0%'}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Virtual Subsystem Tasks */}
+        {activeTab === 'virtual' && (
+          <div style={{ display: 'flex', flexDirection: 'column', height: '100%', gap: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Simulated POSIX process scheduler with CPU quantum & memory quota enforcement
+              </div>
+              <button
+                onClick={() => {
+                  virtualProcessService.spawn(`task_${Date.now().toString().slice(-4)}`, 'User spawned test worker', { priority: 'normal', memoryQuota: 48 });
+                }}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--accent-color)',
+                  color: '#000',
+                  fontWeight: 'bold',
+                  fontSize: '11px',
+                  border: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                + Spawn Worker Task
+              </button>
+            </div>
+
+            <div style={{ flex: 1, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+              <div style={{ padding: '8px 12px', background: 'rgba(15, 23, 42, 0.8)', fontSize: '11px', fontWeight: 'bold', color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '70px 180px 100px 90px 140px 100px 70px', borderBottom: '1px solid var(--glass-border)' }}>
+                <span>PID</span>
+                <span>Task Name</span>
+                <span>State</span>
+                <span>CPU %</span>
+                <span>Memory</span>
+                <span>Priority</span>
+                <span style={{ textAlign: 'right' }}>Action</span>
+              </div>
+
+              <div style={{ flex: 1, overflowY: 'auto' }}>
+                {vProcesses.map((proc) => (
+                  <div
+                    key={proc.pid}
+                    style={{
+                      padding: '8px 12px',
+                      fontSize: '12px',
+                      display: 'grid',
+                      gridTemplateColumns: '70px 180px 100px 90px 140px 100px 70px',
+                      alignItems: 'center',
+                      borderBottom: '1px solid rgba(255,255,255,0.03)'
+                    }}
+                  >
+                    <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>{proc.pid}</span>
+                    <span style={{ fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {proc.name}
+                      {proc.isSystem && (
+                        <span style={{ fontSize: '9px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-color)', padding: '1px 4px', borderRadius: '2px' }}>
+                          SYS
+                        </span>
+                      )}
+                    </span>
+                    <span>
+                      <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '3px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399' }}>
+                        {proc.state}
+                      </span>
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', color: '#10b981' }}>{proc.cpuUsage}%</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{proc.memoryUsed} MB / {proc.memoryQuota} MB</span>
+                    <span style={{ textTransform: 'capitalize' }}>{proc.priority}</span>
+                    <span style={{ textAlign: 'right' }}>
+                      {!proc.isSystem && (
+                        <button
+                          onClick={() => virtualProcessService.kill(proc.pid)}
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'rgba(239, 68, 68, 0.15)',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            color: '#f87171',
+                            fontSize: '11px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Kill
+                        </button>
+                      )}
+                    </span>
                   </div>
                 ))}
               </div>

@@ -15,7 +15,9 @@ const DEFAULT_DESKTOP_ICONS = [
   { id: 'icon_settings', name: 'Settings', type: 'app', target: 'settings', icon: 'Settings', x: 20, y: 420 },
   { id: 'icon_media', name: 'Media Player', type: 'app', target: 'mediaPlayer', icon: 'Music', x: 120, y: 20 },
   { id: 'icon_network', name: 'Network', type: 'app', target: 'networkInspector', icon: 'Wifi', x: 120, y: 120 },
-  { id: 'icon_browser', name: 'Browser', type: 'app', target: 'browser', icon: 'Globe', x: 120, y: 220 }
+  { id: 'icon_browser', name: 'Browser', type: 'app', target: 'browser', icon: 'Globe', x: 120, y: 220 },
+  { id: 'icon_appstore', name: 'App Store', type: 'app', target: 'appStore', icon: 'ShoppingBag', x: 120, y: 320 },
+  { id: 'icon_benchmark', name: 'Benchmark', type: 'app', target: 'benchmark', icon: 'Gauge', x: 120, y: 420 }
 ];
 
 export const DesktopProvider = ({ children }) => {
@@ -41,6 +43,7 @@ export const DesktopProvider = ({ children }) => {
   // Desktop Overlays
   const [isStartOpen, setIsStartOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const [isControlCenterOpen, setIsControlCenterOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isAltTabOpen, setIsAltTabOpen] = useState(false);
   const [altTabActiveIndex, setAltTabActiveIndex] = useState(0);
@@ -366,6 +369,8 @@ export const DesktopProvider = ({ children }) => {
         setIsStartOpen,
         isNotificationOpen,
         setIsNotificationOpen,
+        isControlCenterOpen,
+        setIsControlCenterOpen,
         isSearchOpen,
         setIsSearchOpen,
         isAltTabOpen,

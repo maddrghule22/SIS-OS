@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useDesktop } from './desktopStore.jsx';
 import { appRegistry } from '../services/appRegistry.js';
 import { notificationService } from '../services/notificationService.js';
+import { useSystemDialog } from '../components/system/DialogContext.jsx';
 import {
   Search,
   Power,
@@ -18,7 +19,10 @@ import {
   Globe,
   Music,
   Wifi,
-  Gamepad2
+  Gamepad2,
+  ShoppingBag,
+  HardDrive,
+  Gauge
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -32,7 +36,10 @@ const ICON_MAP = {
   Globe,
   Music,
   Wifi,
-  Gamepad2
+  Gamepad2,
+  ShoppingBag,
+  HardDrive,
+  Gauge
 };
 
 export const StartMenu = () => {
@@ -59,7 +66,9 @@ export const StartMenu = () => {
     { id: 'utilities', label: 'Tools' }
   ];
 
-  const handlePowerAction = (action) => {
+  const dialog = useSystemDialog();
+
+  const handlePowerAction = async (action) => {
     switch (action) {
       case 'lock':
         setBootState('locked');
@@ -69,17 +78,31 @@ export const StartMenu = () => {
         notificationService.notify({ title: 'Power Saving', message: 'Entering low power display standby', type: 'info' });
         setIsStartOpen(false);
         break;
-      case 'restart':
-        if (confirm('Restart SIS OS environment?')) {
+      case 'restart': {
+        const ok = await dialog.confirm({
+          title: 'Restart System',
+          message: 'Restart SIS OS environment? Any unsaved work will be lost.',
+          confirmLabel: 'Restart',
+          danger: true
+        });
+        if (ok) {
           window.location.reload();
         }
         break;
-      case 'shutdown':
-        if (confirm('Shutdown SIS OS session?')) {
+      }
+      case 'shutdown': {
+        const ok = await dialog.confirm({
+          title: 'Shutdown Session',
+          message: 'Shutdown SIS OS session and lock workstation?',
+          confirmLabel: 'Shutdown',
+          danger: true
+        });
+        if (ok) {
           setBootState('locked');
           setIsStartOpen(false);
         }
         break;
+      }
     }
   };
 

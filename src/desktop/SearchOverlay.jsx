@@ -1,30 +1,87 @@
 import React, { useState, useEffect } from 'react';
 import { useDesktop } from './desktopStore.jsx';
-import { appRegistry } from '../services/appRegistry.js';
-import { Search, Folder, Settings, Terminal, Activity, FileCode, Music, Globe, ChevronRight } from 'lucide-react';
+import { searchService } from '../services/searchService.js';
+import { recentItemsService } from '../services/recentItemsService.js';
+import {
+  Search,
+  Folder,
+  Settings,
+  Terminal,
+  Activity,
+  FileCode,
+  Music,
+  Globe,
+  ChevronRight,
+  Sliders,
+  Power,
+  RotateCcw,
+  Lock,
+  Clock,
+  ExternalLink
+} from 'lucide-react';
 
-const ICON_MAP = {
-  fileManager: Folder,
-  terminal: Terminal,
-  systemMonitor: Activity,
-  settings: Settings,
-  textEditor: FileCode,
-  mediaPlayer: Music,
-  browser: Globe
+const ICON_BY_TYPE = {
+  Application: Folder,
+  Settings: Sliders,
+  Command: Power,
+  Recent: Clock
 };
 
 export const SearchOverlay = () => {
-  const { isSearchOpen, setIsSearchOpen, openWindow } = useDesktop();
+  const { isSearchOpen, setIsSearchOpen, openWindow, setBootState } = useDesktop();
   const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+    let active = true;
+    searchService.search(query).then(res => {
+      if (active) {
+        setResults(res.results);
+        setSelectedIndex(0);
+      }
+    });
+    return () => { active = false; };
+  }, [query, isSearchOpen]);
 
   if (!isSearchOpen) return null;
 
-  const results = appRegistry.search(query);
+  const handleSelect = (item) => {
+    if (!item) return;
+
+    if (item.type === 'Application') {
+      openWindow(item.target.launchId);
+      recentItemsService.recordItem({
+        type: 'app',
+        id: item.target.launchId,
+        name: item.title,
+        icon: item.target.icon
+      });
+    } else if (item.type === 'Settings') {
+      openWindow('settings');
+      recentItemsService.recordItem({
+        type: 'folder',
+        name: item.title,
+        path: `Settings → ${item.target.tab}`
+      });
+    } else if (item.type === 'Command') {
+      const act = item.target.commandAction;
+      if (act === 'lock') setBootState('locked');
+      else if (act === 'restart') window.location.reload();
+      else if (act === 'shutdown') setBootState('locked');
+      else if (act === 'terminal') openWindow('terminal');
+      else if (act === 'files') openWindow('fileManager');
+      else if (act === 'monitor') openWindow('systemMonitor');
+    } else if (item.type === 'Recent') {
+      if (item.target.type === 'app') {
+        openWindow(item.target.id);
+      } else if (item.target.path) {
+        openWindow('fileManager', { initialPath: item.target.path });
+      }
+    }
+
+    setIsSearchOpen(false);
+  };
 
   const handleKeyDown = (e) => {
     if (e.key === 'ArrowDown') {
@@ -35,8 +92,7 @@ export const SearchOverlay = () => {
       setSelectedIndex(prev => (prev - 1 + results.length) % Math.max(1, results.length));
     } else if (e.key === 'Enter' && results[selectedIndex]) {
       e.preventDefault();
-      openWindow(results[selectedIndex].id);
-      setIsSearchOpen(false);
+      handleSelect(results[selectedIndex]);
     } else if (e.key === 'Escape') {
       setIsSearchOpen(false);
     }
@@ -59,8 +115,8 @@ export const SearchOverlay = () => {
     >
       <div
         style={{
-          width: '560px',
-          maxWidth: '90vw',
+          width: '580px',
+          maxWidth: '92vw',
           background: 'var(--menu-bg)',
           border: '1px solid var(--glass-border)',
           borderRadius: 'var(--radius-lg)',
@@ -76,7 +132,7 @@ export const SearchOverlay = () => {
           <Search size={20} color="var(--accent-color)" />
           <input
             type="text"
-            placeholder="Search applications, settings, documents, and tools..."
+            placeholder="Search apps, settings, commands, and files..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             style={{
@@ -96,18 +152,15 @@ export const SearchOverlay = () => {
         </div>
 
         {/* Results List */}
-        <div style={{ maxHeight: '360px', overflowY: 'auto', padding: '8px' }}>
+        <div style={{ maxHeight: '380px', overflowY: 'auto', padding: '8px' }}>
           {results.map((item, index) => {
-            const IconComp = ICON_MAP[item.id] || Folder;
+            const IconComp = ICON_BY_TYPE[item.type] || Folder;
             const isSelected = index === selectedIndex;
 
             return (
               <div
                 key={item.id}
-                onClick={() => {
-                  openWindow(item.id);
-                  setIsSearchOpen(false);
-                }}
+                onClick={() => handleSelect(item)}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -121,12 +174,23 @@ export const SearchOverlay = () => {
                 }}
                 onMouseEnter={() => setSelectedIndex(index)}
               >
-                <div style={{ width: 32, height: 32, borderRadius: 'var(--radius-sm)', background: 'rgba(0, 242, 254, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ width: 34, height: 34, borderRadius: 'var(--radius-sm)', background: 'rgba(0, 242, 254, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <IconComp size={18} color="var(--accent-color)" />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-main)' }}>{item.name}</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{item.desc}</div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.title}
+                    </span>
+                    <span style={{ fontSize: '10px', background: 'rgba(255,255,255,0.08)', color: 'var(--text-muted)', padding: '1px 6px', borderRadius: '4px' }}>
+                      {item.type}
+                    </span>
+                  </div>
+                  {item.subtitle && (
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: '2px' }}>
+                      {item.subtitle}
+                    </div>
+                  )}
                 </div>
                 <ChevronRight size={15} color="var(--text-muted)" />
               </div>
@@ -134,19 +198,21 @@ export const SearchOverlay = () => {
           })}
 
           {results.length === 0 && (
-            <div style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-              No matching applications or settings found
+            <div style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+              No matching applications, settings, commands, or files found
             </div>
           )}
         </div>
 
         {/* Footer Hints */}
         <div style={{ padding: '8px 16px', background: 'rgba(15, 23, 42, 0.6)', borderTop: '1px solid var(--glass-border)', fontSize: '11px', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-          <span>Navigation: <kbd>↑</kbd> <kbd>↓</kbd></span>
-          <span>Open: <kbd>Enter</kbd></span>
-          <span>Close: <kbd>Esc</kbd></span>
+          <span>Navigate: <kbd>↑</kbd> <kbd>↓</kbd></span>
+          <span>Select: <kbd>Enter</kbd></span>
+          <span>Dismiss: <kbd>Esc</kbd></span>
         </div>
       </div>
     </div>
   );
 };
+
+export default SearchOverlay;

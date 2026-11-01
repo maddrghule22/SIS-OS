@@ -18,6 +18,8 @@ export const APPLICATION_REGISTRY = [
     minWidth: 540,
     minHeight: 380,
     pinnedByDefault: true,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write', 'filesystem.delete'],
     keywords: ['files', 'folders', 'drives', 'explorer', 'storage', 'directory']
   },
   {
@@ -34,6 +36,8 @@ export const APPLICATION_REGISTRY = [
     minWidth: 480,
     minHeight: 300,
     pinnedByDefault: true,
+    enabled: true,
+    permissions: ['terminal.execute', 'filesystem.read', 'filesystem.write'],
     keywords: ['terminal', 'shell', 'cli', 'bash', 'cmd', 'command', 'powershell', 'neofetch']
   },
   {
@@ -50,6 +54,8 @@ export const APPLICATION_REGISTRY = [
     minWidth: 600,
     minHeight: 440,
     pinnedByDefault: true,
+    enabled: true,
+    permissions: ['system.power', 'notifications.show'],
     keywords: ['settings', 'preferences', 'theme', 'wallpaper', 'display', 'sound', 'system', 'config']
   },
   {
@@ -59,125 +65,141 @@ export const APPLICATION_REGISTRY = [
     icon: 'Activity',
     category: 'system',
     color: '#ef4444',
-    desc: 'Monitor real-time CPU, RAM, Network, and active processes',
+    desc: 'Monitor real CPU load, memory utilization, and active processes',
     singleton: true,
-    defaultWidth: 780,
-    defaultHeight: 540,
+    defaultWidth: 820,
+    defaultHeight: 520,
     minWidth: 520,
-    minHeight: 380,
+    minHeight: 340,
     pinnedByDefault: true,
-    keywords: ['task', 'manager', 'process', 'cpu', 'ram', 'memory', 'performance', 'monitor']
+    enabled: true,
+    permissions: ['process.read', 'process.control'],
+    keywords: ['monitor', 'task', 'manager', 'cpu', 'memory', 'ram', 'processes', 'kill']
   },
   {
     id: 'textEditor',
-    name: 'Code Editor',
+    name: 'Text Editor',
     title: 'SIS Code & Text Editor',
     icon: 'FileCode',
-    category: 'productivity',
+    category: 'utilities',
     color: '#f59e0b',
-    desc: 'Edit code, documents, and system configuration files',
+    desc: 'Multi-document code editor with syntax tracking and dirty states',
     singleton: false,
-    defaultWidth: 820,
+    defaultWidth: 840,
     defaultHeight: 560,
-    minWidth: 500,
-    minHeight: 350,
+    minWidth: 480,
+    minHeight: 320,
     pinnedByDefault: true,
-    keywords: ['text', 'code', 'editor', 'notes', 'notepad', 'markdown', 'write']
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write'],
+    keywords: ['text', 'code', 'editor', 'edit', 'source', 'notepad']
   },
   {
     id: 'calculator',
     name: 'Calculator',
-    title: 'Calculator',
+    title: 'SIS Scientific Calculator',
     icon: 'Calculator',
     category: 'utilities',
     color: '#ec4899',
-    desc: 'Standard, scientific, and math calculation tool',
-    singleton: true,
-    defaultWidth: 360,
+    desc: 'Safe Shunting-yard expression evaluator with parentheses and history drawer',
+    singleton: false,
+    defaultWidth: 380,
     defaultHeight: 520,
     minWidth: 320,
-    minHeight: 440,
+    minHeight: 460,
     pinnedByDefault: false,
-    keywords: ['calculator', 'math', 'numbers', 'calc', 'scientific']
+    enabled: true,
+    permissions: [],
+    keywords: ['calculator', 'math', 'calc', 'scientific', 'eval']
   },
   {
     id: 'about',
     name: 'About SIS OS',
-    title: 'About SIS OS',
+    title: 'System Specifications',
     icon: 'Info',
     category: 'system',
     color: '#00f2fe',
-    desc: 'System build specifications and kernel status',
+    desc: 'Operating system architecture, versions, and kernel telemetry',
     singleton: true,
-    defaultWidth: 480,
-    defaultHeight: 420,
-    minWidth: 400,
+    defaultWidth: 580,
+    defaultHeight: 440,
+    minWidth: 440,
     minHeight: 360,
     pinnedByDefault: false,
-    keywords: ['about', 'version', 'specs', 'kernel', 'info', 'build']
+    enabled: true,
+    permissions: [],
+    keywords: ['about', 'system', 'specs', 'os', 'kernel', 'version', 'info']
   },
   {
     id: 'mediaPlayer',
     name: 'Media Player',
-    title: 'SIS Media & Sound Player',
+    title: 'SIS Web Audio Media Player',
     icon: 'Music',
-    category: 'media',
-    color: '#00f2fe',
-    desc: 'Stream and play audio tracks with animated visualizer',
+    category: 'multimedia',
+    color: '#a855f7',
+    desc: 'Synthesizer and audio player with responsive visualizer spectrum',
     singleton: true,
-    defaultWidth: 480,
-    defaultHeight: 520,
-    minWidth: 360,
-    minHeight: 400,
+    defaultWidth: 540,
+    defaultHeight: 420,
+    minWidth: 400,
+    minHeight: 320,
     pinnedByDefault: false,
-    keywords: ['music', 'audio', 'media', 'player', 'sound', 'mp3', 'tracks']
-  },
-  {
-    id: 'networkInspector',
-    name: 'Network',
-    title: 'Network & Connectivity Inspector',
-    icon: 'Wifi',
-    category: 'utilities',
-    color: '#10b981',
-    desc: 'Inspect network interfaces, IP addresses, and ping latency',
-    singleton: true,
-    defaultWidth: 640,
-    defaultHeight: 480,
-    minWidth: 440,
-    minHeight: 340,
-    pinnedByDefault: false,
-    keywords: ['network', 'wifi', 'internet', 'ip', 'ping', 'latency', 'adapter']
+    enabled: true,
+    permissions: ['filesystem.read'],
+    keywords: ['media', 'audio', 'player', 'music', 'sound', 'visualizer']
   },
   {
     id: 'paint',
     name: 'Canvas Paint',
-    title: 'SIS Paint & Draw',
+    title: 'SIS Graphics & Drawing Tool',
     icon: 'Palette',
-    category: 'media',
-    color: '#8b5cf6',
-    desc: 'Freehand sketching, drawing, and image creation canvas',
+    category: 'utilities',
+    color: '#f97316',
+    desc: 'Freehand sketching canvas with color palettes, stroke options, and image export',
     singleton: false,
-    defaultWidth: 820,
+    defaultWidth: 800,
     defaultHeight: 560,
-    minWidth: 480,
-    minHeight: 360,
+    minWidth: 500,
+    minHeight: 380,
     pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.write'],
     keywords: ['paint', 'draw', 'sketch', 'art', 'canvas', 'image']
+  },
+  {
+    id: 'networkInspector',
+    name: 'Network Inspector',
+    title: 'Network Adapters & Connectivity',
+    icon: 'Wifi',
+    category: 'system',
+    color: '#06b6d4',
+    desc: 'Real system network adapter discovery, ping diagnostics, and IP info',
+    singleton: true,
+    defaultWidth: 680,
+    defaultHeight: 480,
+    minWidth: 460,
+    minHeight: 340,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['network.read'],
+    keywords: ['network', 'wifi', 'ip', 'adapters', 'ping', 'connection', 'mac']
   },
   {
     id: 'browser',
     name: 'Web Browser',
-    title: 'SIS Web Browser',
+    title: 'Simulated Web Browser',
     icon: 'Globe',
     category: 'utilities',
-    color: '#06b6d4',
-    desc: 'In-app web browser with bookmarks and search engine',
+    color: '#3b82f6',
+    desc: 'Simulated web environment with bookmarks and navigation',
     singleton: false,
-    defaultWidth: 920,
-    defaultHeight: 620,
-    minWidth: 560,
-    minHeight: 400,
+    defaultWidth: 860,
+    defaultHeight: 580,
+    minWidth: 500,
+    minHeight: 360,
     pinnedByDefault: false,
+    enabled: true,
+    permissions: ['network.read'],
     keywords: ['browser', 'web', 'internet', 'search', 'google', 'wikipedia', 'html']
   },
   {
@@ -194,28 +216,119 @@ export const APPLICATION_REGISTRY = [
     minWidth: 360,
     minHeight: 420,
     pinnedByDefault: false,
+    enabled: true,
+    permissions: [],
     keywords: ['game', 'snake', 'arcade', 'play', 'retro']
+  },
+  {
+    id: 'appStore',
+    name: 'App Store',
+    title: 'SIS Application Store & Package Manager',
+    icon: 'ShoppingBag',
+    category: 'system',
+    color: '#00f2fe',
+    desc: 'Discover, install, update, and manage verified applications and packages',
+    singleton: true,
+    defaultWidth: 860,
+    defaultHeight: 580,
+    minWidth: 520,
+    minHeight: 380,
+    pinnedByDefault: true,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write'],
+    keywords: ['store', 'packages', 'install', 'download', 'apps', 'market', 'software']
+  },
+  {
+    id: 'diskManager',
+    name: 'Disk Manager',
+    title: 'Virtual Volume & Drive Manager',
+    icon: 'HardDrive',
+    category: 'system',
+    color: '#ec4899',
+    desc: 'Format, mount, resize, and monitor health of virtual storage drives (.vdisk)',
+    singleton: true,
+    defaultWidth: 780,
+    defaultHeight: 520,
+    minWidth: 480,
+    minHeight: 340,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write', 'filesystem.delete'],
+    keywords: ['disk', 'drive', 'vdisk', 'mount', 'format', 'storage', 'partition', 'volume']
+  },
+  {
+    id: 'benchmark',
+    name: 'Benchmark',
+    title: 'System Performance Profiler',
+    icon: 'Gauge',
+    category: 'utilities',
+    color: '#f59e0b',
+    desc: 'Benchmark CPU calculation speed, memory throughput, and VFS read/write IOPS',
+    singleton: true,
+    defaultWidth: 740,
+    defaultHeight: 520,
+    minWidth: 460,
+    minHeight: 340,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write', 'process.read'],
+    keywords: ['benchmark', 'performance', 'speed', 'cpu', 'memory', 'score', 'stress', 'test']
   }
 ];
 
+let dynamicRegistry = [...APPLICATION_REGISTRY];
+
 export const appRegistry = {
-  getAll: () => [...APPLICATION_REGISTRY],
+  getAll: (includeDisabled = false) => {
+    return includeDisabled ? [...dynamicRegistry] : dynamicRegistry.filter(a => a.enabled !== false);
+  },
   
   getById: (id) => {
-    return APPLICATION_REGISTRY.find(app => app.id === id) || null;
+    return dynamicRegistry.find(app => app.id === id) || null;
   },
 
   getByCategory: (category) => {
-    return APPLICATION_REGISTRY.filter(app => app.category === category);
+    return dynamicRegistry.filter(app => app.category === category && app.enabled !== false);
   },
 
   search: (query) => {
-    if (!query) return [...APPLICATION_REGISTRY];
+    if (!query) return dynamicRegistry.filter(a => a.enabled !== false);
     const q = query.toLowerCase().trim();
-    return APPLICATION_REGISTRY.filter(app => 
-      app.name.toLowerCase().includes(q) ||
-      app.desc.toLowerCase().includes(q) ||
-      app.keywords.some(k => k.toLowerCase().includes(q))
+    return dynamicRegistry.filter(app => 
+      app.enabled !== false &&
+      (app.name.toLowerCase().includes(q) ||
+       app.desc.toLowerCase().includes(q) ||
+       (app.keywords && app.keywords.some(k => k.toLowerCase().includes(q))))
     );
+  },
+
+  register: (appDef) => {
+    const existingIdx = dynamicRegistry.findIndex(a => a.id === appDef.id);
+    if (existingIdx !== -1) {
+      dynamicRegistry[existingIdx] = { ...dynamicRegistry[existingIdx], ...appDef };
+    } else {
+      dynamicRegistry.push({ ...appDef, enabled: true });
+    }
+    return true;
+  },
+
+  unregister: (id) => {
+    const idx = dynamicRegistry.findIndex(a => a.id === id);
+    if (idx !== -1) {
+      dynamicRegistry.splice(idx, 1);
+      return true;
+    }
+    return false;
+  },
+
+  setEnabled: (id, enabled) => {
+    const app = dynamicRegistry.find(a => a.id === id);
+    if (app) {
+      app.enabled = !!enabled;
+      return true;
+    }
+    return false;
   }
 };
+
+export default appRegistry;

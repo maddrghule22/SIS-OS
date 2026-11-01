@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   showDesktopIcons: true,
   fontSize: 'medium', // 'small' | 'medium' | 'large'
   dateFormat: '24h', // '12h' | '24h'
+  reducedMotion: false,
   developerMode: false
 };
 
@@ -71,6 +72,9 @@ export const settingsService = {
       if (key === 'accentColor') {
         document.documentElement.style.setProperty('--accent-color', value);
       }
+      if (key === 'reducedMotion') {
+        document.documentElement.setAttribute('data-reduced-motion', String(value));
+      }
     }
 
     // Persist
@@ -107,6 +111,7 @@ export const settingsService = {
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-theme', DEFAULT_SETTINGS.theme);
       document.documentElement.style.setProperty('--accent-color', DEFAULT_SETTINGS.accentColor);
+      document.documentElement.setAttribute('data-reduced-motion', 'false');
     }
 
     listeners.forEach(fn => {

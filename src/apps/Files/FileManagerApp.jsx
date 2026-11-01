@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { fsService } from '../../services/fsService.js';
 import { notificationService } from '../../services/notificationService.js';
+import { fileAssociationService } from '../../services/fileAssociationService.js';
+import { recycleBinService } from '../../services/recycleBinService.js';
+import { fileOperationManager } from '../../services/fileOperationManager.js';
 import { useDesktop } from '../../desktop/desktopStore.jsx';
 import {
   Folder,
@@ -31,7 +34,9 @@ import {
   Download,
   Info,
   X,
-  AlertTriangle
+  AlertTriangle,
+  RotateCw,
+  ExternalLink
 } from 'lucide-react';
 
 export const FileManagerApp = () => {
@@ -41,19 +46,22 @@ export const FileManagerApp = () => {
   const [drives, setDrives] = useState([]);
   const [history, setHistory] = useState([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
-  const [sortBy, setSortBy] = useState('name'); // 'name' | 'size' | 'modified'
+  const [viewMode, setViewMode] = useState('grid');
+  const [sortBy, setSortBy] = useState('name');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState(null);
-  const [clipboard, setClipboard] = useState(null); // { item, op: 'copy' | 'cut' }
+  const [clipboard, setClipboard] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState(null);
 
   // Dialog Modals State
-  const [showConfirmDelete, setShowConfirmDelete] = useState(null); // item to delete
-  const [showRenameModal, setShowRenameModal] = useState(null); // item to rename
+  const [showConfirmDelete, setShowConfirmDelete] = useState(null);
+  const [showRenameModal, setShowRenameModal] = useState(null);
   const [renameInput, setRenameInput] = useState('');
-  const [showPropertiesModal, setShowPropertiesModal] = useState(null); // item for properties
+  const [showPropertiesModal, setShowPropertiesModal] = useState(null);
+
+  // Context Menu State
+  const [contextMenu, setContextMenu] = useState(null);
 
   // Quick Access Sidebar Items
   const [quickAccess, setQuickAccess] = useState([]);
@@ -72,7 +80,8 @@ export const FileManagerApp = () => {
         { name: 'Downloads', path: `${home}${sep}Downloads`, icon: Download },
         { name: 'Music', path: `${home}${sep}Music`, icon: Music },
         { name: 'Pictures', path: `${home}${sep}Pictures`, icon: Image },
-        { name: 'Videos', path: `${home}${sep}Videos`, icon: Video }
+        { name: 'Videos', path: `${home}${sep}Videos`, icon: Video },
+        { name: 'Recycle Bin', path: 'recycle://bin', icon: Trash2, isRecycleBin: true }
       ]);
 
       navigateTo(home, false);
@@ -84,6 +93,27 @@ export const FileManagerApp = () => {
     setIsLoading(true);
     setErrorMsg(null);
     setSelectedItem(null);
+    setContextMenu(null);
+
+    if (targetPath === 'recycle://bin') {
+      setCurrentPath('recycle://bin');
+      const binItems = recycleBinService.getItems().map(i => ({
+        name: i.name,
+        path: i.id, // Store id for recycle items
+        originalPath: i.originalPath,
+        isDirectory: i.isDirectory,
+        size: i.size,
+        mtime: i.deletedAt,
+        isRecycleItem: true
+      }));
+      setEntries(binItems);
+      if (addToHistory) {
+        setHistory(prev => [...prev.slice(0, historyIndex + 1), 'recycle://bin']);
+        setHistoryIndex(prev => prev + 1);
+      }
+      setIsLoading(false);
+      return;
+    }
 
     const res = await fsService.readDirectory(targetPath);
     if (res.success) {
@@ -116,12 +146,16 @@ export const FileManagerApp = () => {
   };
 
   const handleUp = () => {
+    if (currentPath === 'recycle://bin') {
+      navigateTo(quickAccess[0]?.path || '/');
+      return;
+    }
     const isWindows = currentPath.includes('\\');
     const sep = isWindows ? '\\' : '/';
     const parts = currentPath.split(sep).filter(Boolean);
 
-    if (isWindows && parts.length <= 1) return; // at drive root
-    if (!isWindows && parts.length === 0) return; // at root /
+    if (isWindows && parts.length <= 1) return;
+    if (!isWindows && parts.length === 0) return;
 
     parts.pop();
     const upPath = isWindows ? (parts.length === 1 ? `${parts[0]}\\` : parts.join('\\')) : `/${parts.join('/')}`;
@@ -171,24 +205,16 @@ export const FileManagerApp = () => {
   };
 
   const handleItemDoubleClick = (item) => {
+    if (item.isRecycleItem) return;
     if (item.isDirectory) {
       navigateTo(item.path);
     } else {
-      // Launch in Text Editor if text/code, or Media Player if audio
-      const ext = item.name.split('.').pop().toLowerCase();
-      if (['mp3', 'wav', 'ogg'].includes(ext)) {
-        openWindow('mediaPlayer');
-      } else {
-        openWindow('textEditor', { filePath: item.path });
-      }
+      fileAssociationService.openFile(item.path, openWindow);
     }
   };
 
-  // ----------------------------------------------------
-  // FILE OPERATIONS
-  // ----------------------------------------------------
-
   const handleCreateFolder = async () => {
+    if (currentPath === 'recycle://bin') return;
     const sep = currentPath.includes('\\') ? '\\' : '/';
     const folderName = `New Folder (${Date.now().toString().slice(-4)})`;
     const target = `${currentPath}${sep}${folderName}`;
@@ -202,6 +228,7 @@ export const FileManagerApp = () => {
   };
 
   const handleCreateFile = async () => {
+    if (currentPath === 'recycle://bin') return;
     const sep = currentPath.includes('\\') ? '\\' : '/';
     const fileName = `New Document (${Date.now().toString().slice(-4)}).txt`;
     const target = `${currentPath}${sep}${fileName}`;
@@ -214,16 +241,49 @@ export const FileManagerApp = () => {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!showConfirmDelete) return;
+  const handleMoveToRecycleBin = async (item) => {
     try {
-      await fsService.delete(showConfirmDelete.path, showConfirmDelete.isDirectory);
-      notificationService.notify({ title: 'Item Deleted', message: showConfirmDelete.name, type: 'info' });
+      await recycleBinService.moveToRecycleBin(item.path);
+      notificationService.notify({
+        title: 'Moved to Recycle Bin',
+        message: `${item.name} moved to Recycle Bin`,
+        type: 'info'
+      });
+      handleRefresh();
+    } catch (err) {
+      notificationService.notify({ title: 'Recycle Error', message: err.message, type: 'error' });
+    }
+  };
+
+  const handleRestoreRecycleItem = async (recycleId) => {
+    try {
+      await recycleBinService.restoreItem(recycleId);
+      notificationService.notify({ title: 'Restored', message: 'Item restored to original location', type: 'success' });
+      handleRefresh();
+    } catch (err) {
+      notificationService.notify({ title: 'Restore Error', message: err.message, type: 'error' });
+    }
+  };
+
+  const handleDeletePermanent = async (item) => {
+    try {
+      if (item.isRecycleItem) {
+        await recycleBinService.deletePermanently(item.path);
+      } else {
+        await fsService.delete(item.path, item.isDirectory);
+      }
+      notificationService.notify({ title: 'Permanently Deleted', message: item.name, type: 'info' });
       setShowConfirmDelete(null);
       handleRefresh();
     } catch (err) {
       notificationService.notify({ title: 'Delete Error', message: err.message, type: 'error' });
     }
+  };
+
+  const handleEmptyRecycleBin = async () => {
+    await recycleBinService.emptyRecycleBin();
+    notificationService.notify({ title: 'Recycle Bin Emptied', type: 'info' });
+    handleRefresh();
   };
 
   const handleConfirmRename = async () => {
@@ -251,17 +311,18 @@ export const FileManagerApp = () => {
   };
 
   const handlePaste = async () => {
-    if (!clipboard) return;
+    if (!clipboard || currentPath === 'recycle://bin') return;
     const sep = currentPath.includes('\\') ? '\\' : '/';
     const destPath = `${currentPath}${sep}${clipboard.item.name}`;
 
     try {
-      if (clipboard.op === 'cut') {
-        await fsService.rename(clipboard.item.path, destPath);
-        setClipboard(null);
-      } else {
-        await fsService.copy(clipboard.item.path, destPath);
-      }
+      await fileOperationManager.queueOperation({
+        type: clipboard.op === 'cut' ? 'move' : 'copy',
+        source: clipboard.item.path,
+        destination: destPath,
+        conflictStrategy: 'keep-both'
+      });
+      if (clipboard.op === 'cut') setClipboard(null);
       notificationService.notify({ title: 'Item Pasted', message: destPath, type: 'success' });
       handleRefresh();
     } catch (err) {
@@ -277,7 +338,34 @@ export const FileManagerApp = () => {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   };
 
-  // Filter & Sort
+  // Context Menu Handler
+  const handleItemContextMenu = (e, item) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedItem(item);
+
+    const compatibleApps = !item.isDirectory
+      ? fileAssociationService.getCompatibleApps(item.path)
+      : [];
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      item,
+      compatibleApps
+    });
+  };
+
+  const handleViewportContextMenu = (e) => {
+    e.preventDefault();
+    setSelectedItem(null);
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      item: null
+    });
+  };
+
   const filteredEntries = entries.filter(e => 
     !searchQuery || e.name.toLowerCase().includes(searchQuery.toLowerCase())
   ).sort((a, b) => {
@@ -288,10 +376,17 @@ export const FileManagerApp = () => {
     return a.name.localeCompare(b.name);
   });
 
-  const pathParts = currentPath.split(/[/\\]/).filter(Boolean);
+  const pathParts = currentPath === 'recycle://bin'
+    ? ['Recycle Bin']
+    : currentPath.split(/[/\\]/).filter(Boolean);
+
+  const isRecycleBin = currentPath === 'recycle://bin';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#070a12', color: 'var(--text-main)' }}>
+    <div
+      style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#070a12', color: 'var(--text-main)', userSelect: 'none' }}
+      onClick={() => setContextMenu(null)}
+    >
       {/* 1. Navigation Toolbar & Breadcrumbs */}
       <div
         style={{
@@ -342,55 +437,55 @@ export const FileManagerApp = () => {
         <div
           style={{
             flex: 1,
-            display: 'flex',
-            alignItems: 'center',
+            height: '28px',
             background: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid var(--glass-border)',
             borderRadius: 'var(--radius-sm)',
-            padding: '4px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 8px',
             fontSize: '12px',
+            gap: '4px',
             overflowX: 'auto',
-            whiteSpace: 'nowrap',
-            gap: '4px'
+            whiteSpace: 'nowrap'
           }}
         >
-          <span
-            onClick={() => navigateTo(currentPath.includes('\\') ? `${pathParts[0]}\\` : '/')}
-            style={{ cursor: 'pointer', color: 'var(--accent-color)', fontWeight: 'bold' }}
-          >
-            {currentPath.includes('\\') ? `${pathParts[0]}\\` : '/'}
-          </span>
-          {pathParts.slice(currentPath.includes('\\') ? 1 : 0).map((part, idx) => {
-            const isWindows = currentPath.includes('\\');
-            const target = isWindows
-              ? `${pathParts[0]}\\${pathParts.slice(1, idx + 2).join('\\')}`
-              : `/${pathParts.slice(0, idx + 1).join('/')}`;
-
-            return (
-              <React.Fragment key={idx}>
-                <span style={{ color: 'var(--text-muted)' }}>/</span>
+          {isRecycleBin ? (
+            <span style={{ color: 'var(--accent-color)', fontWeight: 'bold' }}>Recycle Bin</span>
+          ) : (
+            pathParts.map((part, index) => (
+              <React.Fragment key={index}>
                 <span
-                  onClick={() => navigateTo(target)}
-                  style={{ cursor: 'pointer', color: idx === pathParts.length - 2 ? 'var(--text-main)' : 'var(--text-muted)' }}
+                  style={{ cursor: 'pointer', color: index === pathParts.length - 1 ? 'var(--accent-color)' : 'var(--text-muted)' }}
+                  onClick={() => {
+                    const isWindows = currentPath.includes('\\');
+                    const sep = isWindows ? '\\' : '/';
+                    const target = isWindows
+                      ? (index === 0 ? `${part}\\` : pathParts.slice(0, index + 1).join('\\'))
+                      : `/${pathParts.slice(0, index + 1).join('/')}`;
+                    navigateTo(target);
+                  }}
                 >
                   {part}
                 </span>
+                {index < pathParts.length - 1 && <span style={{ color: 'var(--text-muted)' }}>/</span>}
               </React.Fragment>
-            );
-          })}
+            ))
+          )}
         </div>
 
-        {/* Search Input */}
+        {/* Search Bar */}
         <div
           style={{
             width: '180px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
+            height: '28px',
             background: 'rgba(255, 255, 255, 0.05)',
             border: '1px solid var(--glass-border)',
             borderRadius: 'var(--radius-sm)',
-            padding: '4px 8px'
+            display: 'flex',
+            alignItems: 'center',
+            padding: '0 8px',
+            gap: '6px'
           }}
         >
           <Search size={13} color="var(--text-muted)" />
@@ -410,32 +505,18 @@ export const FileManagerApp = () => {
           />
         </div>
 
-        {/* View Mode Toggle */}
-        <div style={{ display: 'flex', gap: '2px', background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--radius-sm)', padding: '2px' }}>
+        {/* View Toggle */}
+        <div style={{ display: 'flex', gap: '2px', background: 'rgba(255, 255, 255, 0.05)', borderRadius: 'var(--radius-sm)', padding: '2px' }}>
           <button
             onClick={() => setViewMode('grid')}
-            style={{
-              background: viewMode === 'grid' ? 'var(--accent-color)' : 'transparent',
-              color: viewMode === 'grid' ? '#000' : 'var(--text-main)',
-              border: 'none',
-              padding: '4px 6px',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
+            style={{ background: viewMode === 'grid' ? 'var(--accent-color)' : 'transparent', color: viewMode === 'grid' ? '#000' : 'var(--text-muted)', border: 'none', borderRadius: '4px', padding: '3px 6px', cursor: 'pointer' }}
             title="Grid View"
           >
             <Grid size={13} />
           </button>
           <button
             onClick={() => setViewMode('list')}
-            style={{
-              background: viewMode === 'list' ? 'var(--accent-color)' : 'transparent',
-              color: viewMode === 'list' ? '#000' : 'var(--text-main)',
-              border: 'none',
-              padding: '4px 6px',
-              borderRadius: '4px',
-              cursor: 'pointer'
-            }}
+            style={{ background: viewMode === 'list' ? 'var(--accent-color)' : 'transparent', color: viewMode === 'list' ? '#000' : 'var(--text-muted)', border: 'none', borderRadius: '4px', padding: '3px 6px', cursor: 'pointer' }}
             title="List View"
           >
             <List size={13} />
@@ -443,33 +524,33 @@ export const FileManagerApp = () => {
         </div>
       </div>
 
-      {/* 2. Main Content Split View */}
-      <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        {/* Sidebar Nav */}
+      {/* 2. Main Body: Sidebar & File Viewport */}
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+        {/* Left Sidebar */}
         <div
           style={{
             width: '190px',
-            background: 'rgba(15, 23, 42, 0.4)',
+            background: 'rgba(15, 23, 42, 0.6)',
             borderRight: '1px solid var(--glass-border)',
             padding: '12px 8px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '14px',
+            gap: '16px',
             overflowY: 'auto'
           }}
         >
           {/* Quick Access */}
           <div>
-            <span style={{ fontSize: '10px', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase', paddingLeft: '8px' }}>
+            <span style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--text-muted)', paddingLeft: '8px', textTransform: 'uppercase' }}>
               Quick Access
             </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '6px' }}>
               {quickAccess.map(item => {
-                const IconComp = item.icon;
+                const IconComponent = item.icon;
                 const isActive = currentPath === item.path;
                 return (
                   <button
-                    key={item.path}
+                    key={item.name}
                     onClick={() => navigateTo(item.path)}
                     style={{
                       display: 'flex',
@@ -485,7 +566,7 @@ export const FileManagerApp = () => {
                       textAlign: 'left'
                     }}
                   >
-                    <IconComp size={15} color={isActive ? 'var(--accent-color)' : 'var(--text-muted)'} />
+                    <IconComponent size={15} color={item.isRecycleBin ? '#ef4444' : (isActive ? 'var(--accent-color)' : '#94a3b8')} />
                     <span>{item.name}</span>
                   </button>
                 );
@@ -495,8 +576,8 @@ export const FileManagerApp = () => {
 
           {/* Drives */}
           <div>
-            <span style={{ fontSize: '10px', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase', paddingLeft: '8px' }}>
-              Drives & Storage
+            <span style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--text-muted)', paddingLeft: '8px', textTransform: 'uppercase' }}>
+              Drives & Volumes
             </span>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '6px' }}>
               {drives.map(d => (
@@ -539,37 +620,47 @@ export const FileManagerApp = () => {
               fontSize: '12px'
             }}
           >
-            <button onClick={handleCreateFolder} className="fs-action-btn">
-              <FolderPlus size={14} color="#3b82f6" /> New Folder
-            </button>
-            <button onClick={handleCreateFile} className="fs-action-btn">
-              <FilePlus size={14} color="#10b981" /> New Document
-            </button>
-
-            {clipboard && (
-              <button onClick={handlePaste} className="fs-action-btn" style={{ background: 'rgba(0,242,254,0.15)' }}>
-                <Clipboard size={14} color="var(--accent-color)" /> Paste ({clipboard.item.name})
-              </button>
-            )}
-
-            {selectedItem && (
+            {isRecycleBin ? (
               <>
-                <div style={{ width: 1, height: 16, background: 'var(--glass-border)' }} />
-                <button onClick={() => handleCopy(selectedItem)} className="fs-action-btn">
-                  <Copy size={13} /> Copy
+                <button onClick={handleEmptyRecycleBin} className="fs-action-btn" style={{ color: '#ef4444' }}>
+                  <Trash2 size={14} /> Empty Recycle Bin
                 </button>
-                <button onClick={() => handleCut(selectedItem)} className="fs-action-btn">
-                  <Scissors size={13} /> Cut
+              </>
+            ) : (
+              <>
+                <button onClick={handleCreateFolder} className="fs-action-btn">
+                  <FolderPlus size={14} color="#3b82f6" /> New Folder
                 </button>
-                <button onClick={() => { setShowRenameModal(selectedItem); setRenameInput(selectedItem.name); }} className="fs-action-btn">
-                  <Edit2 size={13} /> Rename
+                <button onClick={handleCreateFile} className="fs-action-btn">
+                  <FilePlus size={14} color="#10b981" /> New Document
                 </button>
-                <button onClick={() => setShowConfirmDelete(selectedItem)} className="fs-action-btn" style={{ color: '#ef4444' }}>
-                  <Trash2 size={13} /> Delete
-                </button>
-                <button onClick={() => setShowPropertiesModal(selectedItem)} className="fs-action-btn">
-                  <Info size={13} /> Properties
-                </button>
+
+                {clipboard && (
+                  <button onClick={handlePaste} className="fs-action-btn" style={{ background: 'rgba(0,242,254,0.15)' }}>
+                    <Clipboard size={14} color="var(--accent-color)" /> Paste ({clipboard.item.name})
+                  </button>
+                )}
+
+                {selectedItem && (
+                  <>
+                    <div style={{ width: 1, height: 16, background: 'var(--glass-border)' }} />
+                    <button onClick={() => handleCopy(selectedItem)} className="fs-action-btn">
+                      <Copy size={13} /> Copy
+                    </button>
+                    <button onClick={() => handleCut(selectedItem)} className="fs-action-btn">
+                      <Scissors size={13} /> Cut
+                    </button>
+                    <button onClick={() => { setShowRenameModal(selectedItem); setRenameInput(selectedItem.name); }} className="fs-action-btn">
+                      <Edit2 size={13} /> Rename
+                    </button>
+                    <button onClick={() => handleMoveToRecycleBin(selectedItem)} className="fs-action-btn" style={{ color: '#ef4444' }}>
+                      <Trash2 size={13} /> Recycle
+                    </button>
+                    <button onClick={() => setShowPropertiesModal(selectedItem)} className="fs-action-btn">
+                      <Info size={13} /> Properties
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -587,6 +678,7 @@ export const FileManagerApp = () => {
               alignContent: 'start'
             }}
             onClick={() => setSelectedItem(null)}
+            onContextMenu={handleViewportContextMenu}
           >
             {isLoading && (
               <div style={{ color: 'var(--text-muted)', textAlign: 'center', width: '100%', padding: '40px' }}>
@@ -602,7 +694,7 @@ export const FileManagerApp = () => {
 
             {!isLoading && !errorMsg && filteredEntries.length === 0 && (
               <div style={{ color: 'var(--text-muted)', textAlign: 'center', width: '100%', padding: '40px' }}>
-                This folder is empty
+                {isRecycleBin ? 'Recycle Bin is empty' : 'This folder is empty'}
               </div>
             )}
 
@@ -613,11 +705,17 @@ export const FileManagerApp = () => {
                 return (
                   <div
                     key={item.path}
+                    draggable={!item.isRecycleItem}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', item.path);
+                      e.dataTransfer.setData('application/json', JSON.stringify({ type: 'file', path: item.path, isDirectory: item.isDirectory }));
+                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedItem(item);
                     }}
                     onDoubleClick={() => handleItemDoubleClick(item)}
+                    onContextMenu={(e) => handleItemContextMenu(e, item)}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -652,11 +750,17 @@ export const FileManagerApp = () => {
               return (
                 <div
                   key={item.path}
+                  draggable={!item.isRecycleItem}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', item.path);
+                    e.dataTransfer.setData('application/json', JSON.stringify({ type: 'file', path: item.path, isDirectory: item.isDirectory }));
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedItem(item);
                   }}
                   onDoubleClick={() => handleItemDoubleClick(item)}
+                  onContextMenu={(e) => handleItemContextMenu(e, item)}
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '24px 1fr 100px 140px',
@@ -701,20 +805,182 @@ export const FileManagerApp = () => {
         </div>
       </div>
 
+      {/* Context Menu Popup */}
+      {contextMenu && (
+        <div
+          style={{
+            position: 'fixed',
+            top: Math.min(contextMenu.y, window.innerHeight - 260),
+            left: Math.min(contextMenu.x, window.innerWidth - 220),
+            zIndex: 999999,
+            width: '200px',
+            background: 'var(--menu-bg)',
+            backdropFilter: 'blur(20px)',
+            border: '1px solid var(--glass-border)',
+            borderRadius: 'var(--radius-md)',
+            boxShadow: '0 15px 40px rgba(0,0,0,0.7)',
+            padding: '6px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '2px',
+            fontSize: '12px'
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {contextMenu.item ? (
+            <>
+              {contextMenu.item.isRecycleItem ? (
+                <>
+                  <button
+                    onClick={() => {
+                      handleRestoreRecycleItem(contextMenu.item.path);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <RotateCw size={13} color="var(--accent-color)" /> Restore Item
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowConfirmDelete(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                    style={{ color: '#ef4444' }}
+                  >
+                    <Trash2 size={13} /> Delete Permanently
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => {
+                      handleItemDoubleClick(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <ExternalLink size={13} color="var(--accent-color)" /> Open
+                  </button>
+
+                  {/* Open With Submenu */}
+                  {contextMenu.compatibleApps && contextMenu.compatibleApps.length > 0 && (
+                    <div style={{ borderTop: '1px solid var(--glass-border)', marginTop: '4px', paddingTop: '4px' }}>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', paddingLeft: '8px' }}>Open With:</span>
+                      {contextMenu.compatibleApps.map(app => (
+                        <button
+                          key={app.id}
+                          onClick={() => {
+                            openWindow(app.id, { filePath: contextMenu.item.path });
+                            setContextMenu(null);
+                          }}
+                          className="ctx-btn"
+                          style={{ paddingLeft: '16px' }}
+                        >
+                          <span>{app.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ borderTop: '1px solid var(--glass-border)', margin: '4px 0' }} />
+
+                  <button
+                    onClick={() => {
+                      handleCopy(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <Copy size={13} /> Copy
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleCut(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <Scissors size={13} /> Cut
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowRenameModal(contextMenu.item);
+                      setRenameInput(contextMenu.item.name);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <Edit2 size={13} /> Rename
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleMoveToRecycleBin(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                    style={{ color: '#ef4444' }}
+                  >
+                    <Trash2 size={13} /> Move to Recycle Bin
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowConfirmDelete(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                    style={{ color: '#f87171' }}
+                  >
+                    <Trash2 size={13} /> Delete Permanently
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowPropertiesModal(contextMenu.item);
+                      setContextMenu(null);
+                    }}
+                    className="ctx-btn"
+                  >
+                    <Info size={13} /> Properties
+                  </button>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <button onClick={() => { handleCreateFolder(); setContextMenu(null); }} className="ctx-btn">
+                <FolderPlus size={13} color="#3b82f6" /> New Folder
+              </button>
+              <button onClick={() => { handleCreateFile(); setContextMenu(null); }} className="ctx-btn">
+                <FilePlus size={13} color="#10b981" /> New Document
+              </button>
+              {clipboard && (
+                <button onClick={() => { handlePaste(); setContextMenu(null); }} className="ctx-btn">
+                  <Clipboard size={13} color="var(--accent-color)" /> Paste
+                </button>
+              )}
+              <div style={{ borderTop: '1px solid var(--glass-border)', margin: '4px 0' }} />
+              <button onClick={() => { handleRefresh(); setContextMenu(null); }} className="ctx-btn">
+                <RotateCcw size={13} /> Refresh
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
       {/* 3. Custom OS Delete Confirmation Modal */}
       {showConfirmDelete && (
         <div style={modalOverlayStyle}>
           <div style={modalBoxStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ef4444', marginBottom: '8px' }}>
               <AlertTriangle size={22} />
-              <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Delete Item?</span>
+              <span style={{ fontSize: '16px', fontWeight: 'bold' }}>Delete Permanently?</span>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px' }}>
-              Are you sure you want to permanently delete <strong>{showConfirmDelete.name}</strong> from the filesystem?
+              Are you sure you want to permanently delete <strong>{showConfirmDelete.name}</strong>? This action cannot be undone.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button onClick={() => setShowConfirmDelete(null)} style={cancelBtnStyle}>Cancel</button>
-              <button onClick={handleConfirmDelete} style={dangerBtnStyle}>Delete</button>
+              <button onClick={() => handleDeletePermanent(showConfirmDelete)} style={dangerBtnStyle}>Delete Permanently</button>
             </div>
           </div>
         </div>
@@ -777,6 +1043,24 @@ export const FileManagerApp = () => {
           transition: background 0.15s ease;
         }
         .fs-action-btn:hover { background: rgba(255, 255, 255, 0.12); }
+        .ctx-btn {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 6px 10px;
+          border-radius: var(--radius-sm);
+          background: transparent;
+          border: none;
+          color: var(--text-main);
+          font-size: 11px;
+          cursor: pointer;
+          width: 100%;
+          text-align: left;
+        }
+        .ctx-btn:hover {
+          background: rgba(0, 242, 254, 0.15);
+          color: var(--accent-color);
+        }
       `}</style>
     </div>
   );
@@ -844,3 +1128,5 @@ const dangerBtnStyle = {
   fontSize: '12px',
   cursor: 'pointer'
 };
+
+export default FileManagerApp;

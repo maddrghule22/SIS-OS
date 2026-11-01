@@ -13,6 +13,9 @@ import { SnakeApp } from './SnakeApp.jsx';
 import { BrowserApp } from './BrowserApp.jsx';
 import { MediaPlayerApp } from './MediaPlayer/MediaPlayerApp.jsx';
 import { NetworkInspectorApp } from './NetworkInspector/NetworkInspectorApp.jsx';
+import { AppStoreApp } from './AppStore/AppStoreApp.jsx';
+import { DiskManagerApp } from './DiskManager/DiskManagerApp.jsx';
+import { BenchmarkApp } from './Benchmark/BenchmarkApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -26,7 +29,10 @@ export const APP_COMPONENTS = {
   snake: SnakeApp,
   browser: BrowserApp,
   mediaPlayer: MediaPlayerApp,
-  networkInspector: NetworkInspectorApp
+  networkInspector: NetworkInspectorApp,
+  appStore: AppStoreApp,
+  diskManager: DiskManagerApp,
+  benchmark: BenchmarkApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

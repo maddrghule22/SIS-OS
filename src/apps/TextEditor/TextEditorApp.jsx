@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { fsService } from '../../services/fsService.js';
 import { notificationService } from '../../services/notificationService.js';
+import { useSystemDialog } from '../../components/system/DialogContext.jsx';
 import { Save, FolderOpen, Plus, FileCode, Check, X, AlertTriangle } from 'lucide-react';
 
 export const TextEditorApp = ({ props = {} }) => {
+  const dialog = useSystemDialog();
   const [tabs, setTabs] = useState([
     {
       id: 'tab_1',
@@ -17,6 +19,7 @@ export const TextEditorApp = ({ props = {} }) => {
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 });
   const [isSaved, setIsSaved] = useState(false);
   const [tabClosingWithUnsaved, setTabClosingWithUnsaved] = useState(null);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const activeTab = tabs.find(t => t.id === activeTabId) || tabs[0];
 
@@ -51,7 +54,11 @@ export const TextEditorApp = ({ props = {} }) => {
       if (!targetPath) {
         const home = await fsService.getHomeDirectory();
         const sep = home.includes('\\') ? '\\' : '/';
-        targetPath = prompt('Enter save file path:', `${home}${sep}${activeTab.name}`);
+        targetPath = await dialog.prompt({
+          title: 'Save File',
+          message: 'Enter destination file path:',
+          defaultValue: `${home}${sep}${activeTab.name}`
+        });
         if (!targetPath) return;
       }
 
@@ -73,7 +80,11 @@ export const TextEditorApp = ({ props = {} }) => {
 
   const handleOpenFile = async () => {
     const home = await fsService.getHomeDirectory();
-    const filePath = prompt('Enter path of file to open:', home);
+    const filePath = await dialog.prompt({
+      title: 'Open File',
+      message: 'Enter path of file to open:',
+      defaultValue: home
+    });
     if (!filePath) return;
 
     try {
@@ -142,9 +153,42 @@ export const TextEditorApp = ({ props = {} }) => {
 
   const lines = (activeTab?.content || '').split('\n');
 
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const filePath = e.dataTransfer.getData('text/plain');
+    if (!filePath || filePath.includes('..')) return;
+
+    try {
+      const content = await fsService.readFile(filePath);
+      const newTab = {
+        id: `tab_${Date.now()}`,
+        filePath,
+        name: filePath.split(/[/\\]/).pop(),
+        content,
+        isDirty: false
+      };
+      setTabs(prev => [...prev, newTab]);
+      setActiveTabId(newTab.id);
+      notificationService.notify({ title: 'File Opened via Drop', message: filePath, type: 'info' });
+    } catch (err) {
+      notificationService.notify({ title: 'Drop Open Error', message: err.message, type: 'error' });
+    }
+  };
+
   return (
     <div
-      style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#090d16', color: 'var(--text-main)' }}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        background: '#090d16',
+        color: 'var(--text-main)',
+        border: isDragOver ? '2px dashed var(--accent-color)' : 'none'
+      }}
+      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+      onDragLeave={() => setIsDragOver(false)}
+      onDrop={handleDrop}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           e.preventDefault();

@@ -51,19 +51,44 @@ export const fsService = {
   },
 
   async getDrives() {
+    let baseDrives = [];
     if (isElectron) {
       try {
         const res = await window.sisOS.files.getDrives?.();
-        if (res?.drives) return res.drives;
-        if (Array.isArray(res)) return res;
+        if (res?.drives) baseDrives = [...res.drives];
+        else if (Array.isArray(res)) baseDrives = [...res];
       } catch (err) {
         logger.error('Failed to get native drives', { error: err.message });
       }
     }
-    return [
-      { name: 'Virtual Root (/)', path: '/', isRoot: true },
-      { name: 'Home Directory', path: '/home/user', isRoot: false }
-    ];
+    if (baseDrives.length === 0) {
+      baseDrives = [
+        { name: 'Virtual Root (/)', path: '/', isRoot: true },
+        { name: 'Home Directory', path: '/home/user', isRoot: false }
+      ];
+    }
+
+    // Attach mounted virtual disks
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('SIS_VIRTUAL_DISKS');
+        if (raw) {
+          const vDisks = JSON.parse(raw);
+          for (const vd of vDisks) {
+            if (vd.status === 'mounted') {
+              baseDrives.push({
+                name: `${vd.label} (${vd.filesystem})`,
+                path: vd.mountPoint,
+                isRoot: false,
+                isVirtualDisk: true
+              });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    return baseDrives;
   },
 
   async readDirectory(targetPath) {
@@ -136,6 +161,15 @@ export const fsService = {
 
   async stat(targetPath) {
     return this.getFileInfo(targetPath);
+  },
+
+  async exists(targetPath) {
+    try {
+      await this.getFileInfo(targetPath);
+      return true;
+    } catch (_) {
+      return false;
+    }
   },
 
   async readFile(filePath, encoding = 'utf-8') {

@@ -1,20 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useDesktop } from './desktopStore.jsx';
-import { Wifi, Volume2, VolumeX, Bell, Check } from 'lucide-react';
+import { Wifi, Volume2, VolumeX, Bell, Sliders } from 'lucide-react';
+import { ControlCenter } from '../apps/ControlCenter/ControlCenter.jsx';
 
 export const SystemTray = () => {
   const {
     soundEnabled,
-    setSoundEnabled,
     isNotificationOpen,
     setIsNotificationOpen,
+    isControlCenterOpen,
+    setIsControlCenterOpen,
     notifications
   } = useDesktop();
 
   const [timeStr, setTimeStr] = useState('');
   const [dateStr, setDateStr] = useState('');
-  const [showVolumePopup, setShowVolumePopup] = useState(false);
-  const [showNetworkPopup, setShowNetworkPopup] = useState(false);
 
   useEffect(() => {
     const updateTime = () => {
@@ -23,126 +23,59 @@ export const SystemTray = () => {
       setDateStr(now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }));
     };
     updateTime();
-    const timer = setInterval(updateTime, 10000); // Efficient 10s tick
+    const timer = setInterval(updateTime, 10000); // 10s tick
     return () => clearInterval(timer);
   }, []);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
-      {/* Network Tray Button */}
+    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', position: 'relative' }}>
+      {/* Unified Control Center Trigger Pill */}
       <button
         onClick={() => {
-          setShowNetworkPopup(!showNetworkPopup);
-          setShowVolumePopup(false);
+          setIsControlCenterOpen(!isControlCenterOpen);
+          setIsNotificationOpen(false);
         }}
         style={{
-          background: 'transparent',
-          border: 'none',
+          background: isControlCenterOpen ? 'rgba(0, 242, 254, 0.18)' : 'rgba(255, 255, 255, 0.05)',
+          border: isControlCenterOpen ? '1px solid var(--accent-color)' : '1px solid var(--glass-border)',
           color: 'var(--text-main)',
-          padding: '6px',
-          borderRadius: 'var(--radius-sm)',
+          padding: '5px 10px',
+          borderRadius: 'var(--radius-md)',
           cursor: 'pointer',
           display: 'flex',
-          alignItems: 'center'
+          alignItems: 'center',
+          gap: '8px',
+          transition: 'all 0.15s ease'
         }}
-        aria-label="Network Status"
-        title="Network: Connected"
+        aria-label="Control Center"
+        title="Open Control Center"
       >
-        <Wifi size={16} color="#10b981" />
+        <Wifi size={14} color="#10b981" />
+        {soundEnabled ? (
+          <Volume2 size={14} color="var(--accent-color)" />
+        ) : (
+          <VolumeX size={14} color="var(--text-muted)" />
+        )}
+        <Sliders size={13} color="var(--text-muted)" />
       </button>
 
-      {/* Network Flyout Popup */}
-      {showNetworkPopup && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '50px',
-            right: '120px',
-            background: 'var(--menu-bg)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: 'var(--radius-md)',
-            padding: '12px',
-            width: '200px',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
-            zIndex: 99999
-          }}
-        >
-          <div style={{ fontSize: '12px', fontWeight: 'bold', marginBottom: '4px' }}>Ethernet / Wi-Fi</div>
-          <div style={{ fontSize: '11px', color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Check size={12} /> Connected (1000 Mbps)
-          </div>
-          <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '4px' }}>IPv4 Gateway: 192.168.1.1</div>
-        </div>
-      )}
-
-      {/* Audio Synthesizer Tray Button */}
-      <button
-        onClick={() => {
-          setShowVolumePopup(!showVolumePopup);
-          setShowNetworkPopup(false);
-        }}
-        style={{
-          background: 'transparent',
-          border: 'none',
-          color: soundEnabled ? 'var(--text-main)' : 'var(--text-muted)',
-          padding: '6px',
-          borderRadius: 'var(--radius-sm)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center'
-        }}
-        aria-label="Audio Synthesizer"
-        title={soundEnabled ? 'Sound: Enabled' : 'Sound: Muted'}
-      >
-        {soundEnabled ? <Volume2 size={16} color="var(--accent-color)" /> : <VolumeX size={16} />}
-      </button>
-
-      {/* Audio Flyout Popup */}
-      {showVolumePopup && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '50px',
-            right: '90px',
-            background: 'var(--menu-bg)',
-            backdropFilter: 'blur(20px)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: 'var(--radius-md)',
-            padding: '12px',
-            width: '180px',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
-            zIndex: 99999
-          }}
-        >
-          <div style={{ fontSize: '12px', fontWeight: 'bold', marginBottom: '8px' }}>Web Audio Synthesizer</div>
-          <button
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            style={{
-              width: '100%',
-              padding: '6px',
-              borderRadius: 'var(--radius-sm)',
-              background: soundEnabled ? 'var(--accent-color)' : 'rgba(255,255,255,0.1)',
-              color: soundEnabled ? '#000' : 'var(--text-main)',
-              border: 'none',
-              fontWeight: '600',
-              fontSize: '11px',
-              cursor: 'pointer'
-            }}
-          >
-            {soundEnabled ? 'Mute Sounds' : 'Enable Sounds'}
-          </button>
-        </div>
-      )}
+      {/* Control Center Flyout Modal */}
+      <ControlCenter
+        isOpen={isControlCenterOpen}
+        onClose={() => setIsControlCenterOpen(false)}
+      />
 
       {/* Notification Center Trigger */}
       <button
-        onClick={() => setIsNotificationOpen(!isNotificationOpen)}
+        onClick={() => {
+          setIsNotificationOpen(!isNotificationOpen);
+          setIsControlCenterOpen(false);
+        }}
         style={{
-          background: 'transparent',
-          border: 'none',
+          background: isNotificationOpen ? 'rgba(0, 242, 254, 0.18)' : 'transparent',
+          border: isNotificationOpen ? '1px solid var(--accent-color)' : 'none',
           color: 'var(--text-main)',
           padding: '6px',
           borderRadius: 'var(--radius-sm)',
@@ -196,3 +129,5 @@ export const SystemTray = () => {
     </div>
   );
 };
+
+export default SystemTray;

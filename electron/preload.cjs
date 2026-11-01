@@ -74,5 +74,27 @@ contextBridge.exposeInMainWorld('sisOS', {
 
   notifications: {
     show: (options) => ipcRenderer.invoke('notifications:show', options)
+  },
+
+  clipboard: {
+    readText: () => ipcRenderer.invoke('clipboard:read-text'),
+    writeText: (text) => ipcRenderer.invoke('clipboard:write-text', text),
+    readHTML: () => ipcRenderer.invoke('clipboard:read-html'),
+    writeHTML: (html) => ipcRenderer.invoke('clipboard:write-html', html),
+    clear: () => ipcRenderer.invoke('clipboard:clear'),
+    getHistory: () => ipcRenderer.invoke('clipboard:get-history'),
+    deleteHistoryItem: (id) => ipcRenderer.invoke('clipboard:delete-history-item', id),
+    clearHistory: () => ipcRenderer.invoke('clipboard:clear-history'),
+    setHistoryEnabled: (enabled) => ipcRenderer.invoke('clipboard:set-history-enabled', enabled)
+  },
+
+  hotkeys: {
+    getBindings: () => ipcRenderer.invoke('hotkeys:get-bindings'),
+    checkConflict: (accelerator) => ipcRenderer.invoke('hotkeys:check-conflict', accelerator),
+    onTriggered: (callback) => {
+      const handler = (event, data) => callback(data);
+      ipcRenderer.on('hotkey:triggered', handler);
+      return () => ipcRenderer.removeListener('hotkey:triggered', handler);
+    }
   }
 });

@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { processService } from '../../services/processService.js';
 import { fsService } from '../../services/fsService.js';
 import { systemService } from '../../services/systemService.js';
+import { virtualProcessService } from '../../services/virtualProcessService.js';
+import { virtualDiskService } from '../../services/virtualDiskService.js';
+import { appStoreService } from '../../services/appStoreService.js';
+import { snapshotService } from '../../services/snapshotService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -95,7 +99,17 @@ export const TerminalApp = () => {
           '  mkdir <dir>        Create new directory',
           '  touch <file>       Create new empty document',
           '  rm <target>        Remove file or directory',
-          '  ps                 List active system processes',
+          '  ps / top           List active system and virtual processes',
+          '  kill <pid>         Terminate virtual process by PID',
+          '  pkg list           List store packages',
+          '  pkg install <id>   Install application package',
+          '  pkg remove <id>    Uninstall application package',
+          '  vdisk list         List virtual disk volumes',
+          '  vdisk create <l>   Create new virtual disk image',
+          '  vdisk mount <id>   Attach virtual volume to filesystem',
+          '  vdisk unmount <id> Dismount virtual volume',
+          '  backup list        List point-in-time system snapshots',
+          '  backup create [n]  Create system recovery snapshot',
           '  neofetch / sysinfo Display system specifications banner',
           '  echo <text>        Echo text output',
           '  whoami             Print current user',
@@ -240,6 +254,124 @@ export const TerminalApp = () => {
         break;
       }
 
+      case 'top': {
+        const vProcs = virtualProcessService.listProcesses();
+        const output = [
+          'PID     NAME                 STATE      CPU%   MEM (MB) PRIORITY',
+          '─────────────────────────────────────────────────────────────────'
+        ];
+        vProcs.forEach(p => {
+          output.push(`${String(p.pid).padEnd(8)}${p.name.padEnd(21)}${p.state.padEnd(11)}${String(p.cpuUsage).padEnd(7)}${String(p.memoryUsed).padEnd(9)}${p.priority}`);
+        });
+        addLinesToActiveTab(output);
+        break;
+      }
+
+      case 'kill': {
+        if (!args[0]) {
+          addLinesToActiveTab('Usage: kill <pid>');
+          break;
+        }
+        try {
+          virtualProcessService.kill(args[0]);
+          addLinesToActiveTab(`Process ${args[0]} terminated.`);
+        } catch (err) {
+          addLinesToActiveTab(`kill: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'pkg': {
+        const sub = args[0];
+        if (sub === 'list') {
+          const pkgs = appStoreService.getCatalog();
+          const lines = ['AVAILABLE OS PACKAGES:', '──────────────────────────────────────────────────────────'];
+          pkgs.forEach(p => {
+            lines.push(`• ${p.id.padEnd(16)} v${p.version.padEnd(8)} [${p.isInstalled ? 'INSTALLED' : 'AVAILABLE'}] - ${p.name}`);
+          });
+          addLinesToActiveTab(lines);
+        } else if (sub === 'install' && args[1]) {
+          addLinesToActiveTab(`Installing package ${args[1]}...`);
+          try {
+            await appStoreService.installApp(args[1]);
+            addLinesToActiveTab(`Package "${args[1]}" installed successfully.`);
+          } catch (err) {
+            addLinesToActiveTab(`pkg: ${err.message}`);
+          }
+        } else if (sub === 'remove' && args[1]) {
+          try {
+            await appStoreService.uninstallApp(args[1]);
+            addLinesToActiveTab(`Package "${args[1]}" uninstalled.`);
+          } catch (err) {
+            addLinesToActiveTab(`pkg: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab('Usage: pkg <list | install <id> | remove <id>>');
+        }
+        break;
+      }
+
+      case 'vdisk': {
+        const sub = args[0];
+        if (sub === 'list') {
+          const disks = virtualDiskService.getDisks();
+          const lines = ['MOUNTED VIRTUAL DISKS:', '──────────────────────────────────────────────────────────'];
+          disks.forEach(d => {
+            lines.push(`${d.id.padEnd(14)} ${d.mountPoint.padEnd(16)} [${d.status.toUpperCase()}] ${d.label} (${Math.round(d.capacityBytes / (1024 * 1024))}MB)`);
+          });
+          addLinesToActiveTab(lines);
+        } else if (sub === 'create' && args[1]) {
+          const size = parseInt(args[2], 10) || 50;
+          try {
+            const disk = await virtualDiskService.createVirtualDisk(args[1], size);
+            addLinesToActiveTab(`Virtual disk created: ${disk.id} (${disk.label}) size ${size}MB`);
+          } catch (err) {
+            addLinesToActiveTab(`vdisk: ${err.message}`);
+          }
+        } else if (sub === 'mount' && args[1]) {
+          try {
+            const disk = await virtualDiskService.mount(args[1]);
+            addLinesToActiveTab(`Volume mounted at ${disk.mountPoint}`);
+          } catch (err) {
+            addLinesToActiveTab(`vdisk: ${err.message}`);
+          }
+        } else if (sub === 'unmount' && args[1]) {
+          try {
+            await virtualDiskService.unmount(args[1]);
+            addLinesToActiveTab(`Volume ${args[1]} unmounted.`);
+          } catch (err) {
+            addLinesToActiveTab(`vdisk: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab('Usage: vdisk <list | create <label> [sizeMB] | mount <id> | unmount <id>>');
+        }
+        break;
+      }
+
+      case 'backup': {
+        const sub = args[0];
+        if (sub === 'list') {
+          const snaps = snapshotService.listSnapshots();
+          const lines = ['SYSTEM RECOVERY SNAPSHOTS:', '──────────────────────────────────────────────────────────'];
+          snaps.forEach(s => {
+            lines.push(`${s.id.padEnd(16)} ${new Date(s.createdAt).toLocaleDateString()} - ${s.name}`);
+          });
+          addLinesToActiveTab(lines);
+        } else if (sub === 'create') {
+          const name = args.slice(1).join(' ') || 'CLI Backup';
+          addLinesToActiveTab(`Archiving system snapshot "${name}"...`);
+          try {
+            const s = await snapshotService.createSnapshot(name, 'CLI backup trigger');
+            addLinesToActiveTab(`Snapshot created: ${s.id}`);
+          } catch (err) {
+            addLinesToActiveTab(`backup: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab('Usage: backup <list | create [name]>');
+        }
+        break;
+      }
+
       case 'echo':
         addLinesToActiveTab(args.join(' '));
         break;
@@ -300,10 +432,22 @@ export const TerminalApp = () => {
     }
   };
 
+  const handleDrop = (e) => {
+    e.preventDefault();
+    const filePath = e.dataTransfer.getData('text/plain');
+    if (filePath && !filePath.includes('..')) {
+      const sanitized = filePath.includes(' ') ? `"${filePath}"` : filePath;
+      setInputVal(prev => prev + (prev && !prev.endsWith(' ') ? ' ' : '') + sanitized);
+      inputRef.current?.focus();
+    }
+  };
+
   return (
     <div
       style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#05070d', color: '#f0fdf4', fontFamily: 'var(--font-mono, monospace)' }}
       onClick={() => inputRef.current?.focus()}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={handleDrop}
     >
       {/* Tabs Header */}
       <div

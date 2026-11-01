@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-19%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-31%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (19 unit tests across all services and registries):
+Executes the full automated test suite (31 unit tests across all 7 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```
@@ -109,6 +109,10 @@ npm test
 | **Code Editor** | Text & Code Editor | Multi-document tabs, dirty state tracking, line numbers, `Ctrl+N`/`Ctrl+O`/`Ctrl+S`, unsaved changes warning modal. |
 | **Calculator** | Mathematical Engine | Safe Shunting-yard RPN parser without `eval()`, parentheses support, keyboard handler, calculation history drawer. |
 | **About SIS OS** | System Specifications | Hardware info, Electron/Node versions, honest bare-metal kernel status. |
+| **App Store** | Package Management Hub | Discover, install, and uninstall applications with dependency resolution and category filtering. |
+| **Disk Manager** | Storage & Volume Architect | Create, mount, format, and inspect virtual disks and storage allocation. |
+| **Control Center** | Quick Settings & Toggles | Fast access to Wi-Fi, Bluetooth, Night Light, Volume, Brightness, and DND controls. |
+| **Benchmark** | Real-time System Stress Test | Multi-threaded CPU, memory bandwidth, and storage throughput stress tests with scoring. |
 | **Media Player** | Audio Player & Synth | Web Audio API visualizer with playback controls. |
 | **Network Inspector** | Interface Diagnostics | Real adapter discovery, IPv4/MAC address tables, ping latency diagnostics. |
 | **Canvas Paint** | Drawing & Graphics Tool | Freehand sketching canvas with brush controls and image exporter. |

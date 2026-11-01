@@ -7,7 +7,10 @@ export const ToastContainer = () => {
 
   useEffect(() => {
     const unsub = notificationService.subscribe((list) => {
-      const active = list.filter(n => !n.read).slice(0, 3);
+      const isDnd = notificationService.isDndEnabled();
+      const active = list
+        .filter(n => !n.read && (!isDnd || n.priority === 'high'))
+        .slice(0, 3);
       setToasts(active);
     });
     return unsub;

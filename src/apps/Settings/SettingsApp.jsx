@@ -8,6 +8,14 @@ import { sound } from '../../services/sound.js';
 import { notificationService } from '../../services/notificationService.js';
 import { diagnosticsService } from '../../services/diagnosticsService.js';
 import { kernelBridge } from '../../services/kernelBridge.js';
+import { applicationManager } from '../../services/applicationManager.js';
+import { fileAssociationService } from '../../services/fileAssociationService.js';
+import { securityAuditService } from '../../services/securityAuditService.js';
+import { healthMonitorService } from '../../services/healthMonitorService.js';
+import { snapshotService } from '../../services/snapshotService.js';
+import { virtualProcessService } from '../../services/virtualProcessService.js';
+import { virtualDiskService } from '../../services/virtualDiskService.js';
+import { useSystemDialog } from '../../components/system/DialogContext.jsx';
 import {
   Cpu,
   Monitor,
@@ -31,7 +39,11 @@ import {
   FileCode,
   Terminal,
   Trash2,
-  Copy
+  Copy,
+  Lock,
+  AlertCircle,
+  Plus,
+  Sliders
 } from 'lucide-react';
 
 export const SettingsApp = () => {
@@ -53,6 +65,24 @@ export const SettingsApp = () => {
   const [networkInfo, setNetworkInfo] = useState([]);
   const [diagnostics, setDiagnostics] = useState(null);
   const [kernelInfo, setKernelInfo] = useState(null);
+
+  // Stage 5 Accessibility & App Integration State
+  const [reducedMotion, setReducedMotion] = useState(() => Boolean(settingsService.get('reducedMotion')));
+  const [associations, setAssociations] = useState(() => fileAssociationService.getAllAssociations());
+  const [selectedAppId, setSelectedAppId] = useState('textEditor');
+  const [appPerms, setAppPerms] = useState(() => applicationManager.getAppPermissions('textEditor'));
+  const [appsSubTab, setAppsSubTab] = useState('installed'); // 'installed' | 'defaults' | 'permissions'
+  const [hotkeyInput, setHotkeyInput] = useState('CommandOrControl+K');
+  const [hotkeyConflictResult, setHotkeyConflictResult] = useState(null);
+  const [newExt, setNewExt] = useState('');
+  const [newExtApp, setNewExtApp] = useState('textEditor');
+
+  // Stage 6 & 7 Extended Storage & Security State
+  const [securityAudit, setSecurityAudit] = useState(null);
+  const [isAuditing, setIsAuditing] = useState(false);
+  const [healthStatus, setHealthStatus] = useState(() => healthMonitorService.getHealthStatus());
+  const [snapshots, setSnapshots] = useState(() => snapshotService.listSnapshots());
+  const [isCreatingSnapshot, setIsCreatingSnapshot] = useState(false);
 
   // Developer Logs State
   const [logFilter, setLogFilter] = useState('ALL');
@@ -111,12 +141,138 @@ export const SettingsApp = () => {
   const accents = ['#00f2fe', '#4facfe', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
   const allApps = appRegistry.getAll();
+  const dialog = useSystemDialog();
 
   const handleFactoryReset = async () => {
-    if (confirm('Reset all SIS OS settings and virtual storage to initial factory defaults?')) {
+    const ok = await dialog.confirm({
+      title: 'Factory Reset',
+      message: 'Reset all SIS OS settings and virtual storage to initial factory defaults? This action cannot be undone.',
+      confirmLabel: 'Restore Defaults',
+      danger: true
+    });
+    if (ok) {
       await settingsService.reset();
       notificationService.notify({ title: 'Settings Restored', message: 'Defaults applied', type: 'info' });
       window.location.reload();
+    }
+  };
+
+  const handleToggleReducedMotion = async () => {
+    const next = !reducedMotion;
+    setReducedMotion(next);
+    await settingsService.set('reducedMotion', next);
+    notificationService.notify({
+      title: 'Accessibility Updated',
+      message: `Reduced Motion ${next ? 'Enabled' : 'Disabled'}`,
+      type: 'info'
+    });
+  };
+
+  const handleSelectAppForPerms = (appId) => {
+    setSelectedAppId(appId);
+    setAppPerms(applicationManager.getAppPermissions(appId));
+  };
+
+  const handleTogglePermission = (permKey) => {
+    const current = appPerms[permKey];
+    applicationManager.setAppPermission(selectedAppId, permKey, !current);
+    setAppPerms(applicationManager.getAppPermissions(selectedAppId));
+  };
+
+  const handleChangeDefaultApp = (ext, appId) => {
+    fileAssociationService.setDefaultAppForExt(ext, appId);
+    setAssociations(fileAssociationService.getAllAssociations());
+    notificationService.notify({
+      title: 'File Association',
+      message: `Files with .${ext} will open with ${appId}`,
+      type: 'info'
+    });
+  };
+
+  const handleAddAssociation = async () => {
+    let cleanExt = newExt.trim().toLowerCase();
+    if (!cleanExt) return;
+    if (cleanExt.startsWith('.')) cleanExt = cleanExt.slice(1);
+    fileAssociationService.setDefaultAppForExt(cleanExt, newExtApp);
+    setAssociations(fileAssociationService.getAllAssociations());
+    setNewExt('');
+    notificationService.notify({
+      title: 'Association Added',
+      message: `.${cleanExt} mapped to ${newExtApp}`,
+      type: 'info'
+    });
+  };
+
+  const handleCheckHotkeyConflict = async () => {
+    const candidate = hotkeyInput.trim();
+    if (!candidate) return;
+    if (window.sisOS?.hotkeys?.checkConflict) {
+      try {
+        const res = await window.sisOS.hotkeys.checkConflict(candidate);
+        setHotkeyConflictResult(res);
+        return;
+      } catch (_) {}
+    }
+    const knownHotkeys = {
+      'commandorcontrol+k': 'Global Search Overlay',
+      'ctrl+k': 'Global Search Overlay',
+      'commandorcontrol+alt+delete': 'System Monitor',
+      'ctrl+alt+del': 'System Monitor',
+      'alt+tab': 'Alt+Tab Window Switcher',
+      'escape': 'System Dialog Dismiss'
+    };
+    const hit = knownHotkeys[candidate.toLowerCase()];
+    if (hit) {
+      setHotkeyConflictResult({ conflict: true, existing: { description: hit, action: hit } });
+    } else {
+      setHotkeyConflictResult({ conflict: false });
+    }
+  };
+
+  const handleRunSecurityAudit = async () => {
+    setIsAuditing(true);
+    try {
+      const res = await securityAuditService.runAudit();
+      setSecurityAudit(res);
+      notificationService.notify({
+        title: 'Security Audit Finished',
+        message: `System scored ${res.score}/100 (${res.passedCount}/${res.totalCount} checks passed)`,
+        type: res.passed ? 'success' : 'warning'
+      });
+    } catch (err) {
+      notificationService.notify({ title: 'Audit Error', message: err.message, type: 'error' });
+    } finally {
+      setIsAuditing(false);
+    }
+  };
+
+  const handleCreateSnapshot = async () => {
+    setIsCreatingSnapshot(true);
+    try {
+      await snapshotService.createSnapshot(`Snapshot ${new Date().toLocaleTimeString()}`, 'Manual checkpoint');
+      setSnapshots(snapshotService.listSnapshots());
+      notificationService.notify({ title: 'Backup Created', message: 'System state snapshot archived', type: 'success' });
+    } catch (err) {
+      notificationService.notify({ title: 'Backup Error', message: err.message, type: 'error' });
+    } finally {
+      setIsCreatingSnapshot(false);
+    }
+  };
+
+  const handleRestoreSnapshot = async (id) => {
+    const ok = await dialog.confirm({
+      title: 'Restore System Snapshot',
+      message: 'Restore system preferences and user files from this snapshot? Current working state will be updated.',
+      confirmLabel: 'Restore Snapshot',
+      danger: true
+    });
+    if (!ok) return;
+
+    try {
+      await snapshotService.restoreSnapshot(id);
+      notificationService.notify({ title: 'Snapshot Restored', message: 'Preferences and files successfully restored', type: 'success' });
+    } catch (err) {
+      notificationService.notify({ title: 'Restore Error', message: err.message, type: 'error' });
     }
   };
 
@@ -249,11 +405,13 @@ export const SettingsApp = () => {
             <div>
               <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Service Health & Diagnostics</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Real-time operational status of all registered SIS OS backend services
+                Real-time operational status of all registered SIS OS backend services, crash recovery, and snapshots
               </p>
             </div>
 
+            {/* Service Status List */}
             <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '13px', fontWeight: 'bold', marginBottom: '4px' }}>Backend Service Status</div>
               {(diagnostics?.services || []).map(svc => (
                 <div key={svc.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: 'var(--radius-sm)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -265,6 +423,172 @@ export const SettingsApp = () => {
                   </span>
                 </div>
               ))}
+            </div>
+
+            {/* Health & Safe Mode Failover */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 'bold' }}>Automated Crash Recovery & Health Watchdog</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Status: <strong style={{ color: healthStatus.safeMode ? '#ef4444' : '#10b981', textTransform: 'capitalize' }}>{healthStatus.status}</strong> • System Uptime: {Math.floor(healthStatus.uptimeSec / 60)}m {healthStatus.uptimeSec % 60}s
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  {healthStatus.safeMode ? (
+                    <button
+                      onClick={() => {
+                        healthMonitorService.exitSafeMode();
+                        setHealthStatus(healthMonitorService.getHealthStatus());
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: '#10b981',
+                        color: '#000',
+                        fontWeight: 'bold',
+                        border: 'none',
+                        fontSize: '11px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Exit Safe-Mode
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        healthMonitorService.triggerSafeMode('Manual testing');
+                        setHealthStatus(healthMonitorService.getHealthStatus());
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: 'var(--radius-sm)',
+                        background: 'rgba(245, 158, 11, 0.15)',
+                        border: '1px solid rgba(245, 158, 11, 0.3)',
+                        color: '#f59e0b',
+                        fontSize: '11px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Test Safe-Mode Failover
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      healthMonitorService.clearErrors();
+                      setHealthStatus(healthMonitorService.getHealthStatus());
+                    }}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--text-main)',
+                      fontSize: '11px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Clear History ({healthStatus.totalErrorsLogged})
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* System Snapshots & Image Backup */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 'bold' }}>Point-in-Time System Snapshots</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Archive desktop configuration, file associations, and documents into restore checkpoints
+                  </div>
+                </div>
+
+                <button
+                  disabled={isCreatingSnapshot}
+                  onClick={handleCreateSnapshot}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--accent-color)',
+                    color: '#000',
+                    border: 'none',
+                    fontWeight: 'bold',
+                    fontSize: '12px',
+                    cursor: isCreatingSnapshot ? 'wait' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px'
+                  }}
+                >
+                  <Plus size={14} /> {isCreatingSnapshot ? 'Archiving...' : 'Create Snapshot'}
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {snapshots.length === 0 ? (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', padding: '8px 0' }}>
+                    No snapshots created yet. Click "Create Snapshot" to archive current state.
+                  </div>
+                ) : (
+                  snapshots.map(s => (
+                    <div
+                      key={s.id}
+                      style={{
+                        padding: '10px 14px',
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        border: '1px solid var(--glass-border)',
+                        borderRadius: 'var(--radius-sm)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '13px', fontWeight: 'bold' }}>{s.name}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                          {new Date(s.createdAt).toLocaleString()} • {s.data?.files?.length || 0} files backed up
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          onClick={() => handleRestoreSnapshot(s.id)}
+                          style={{
+                            padding: '4px 10px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'rgba(0, 242, 254, 0.15)',
+                            border: '1px solid var(--accent-color)',
+                            color: 'var(--accent-color)',
+                            fontSize: '11px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Restore
+                        </button>
+                        <button
+                          onClick={() => {
+                            snapshotService.deleteSnapshot(s.id);
+                            setSnapshots(snapshotService.listSnapshots());
+                          }}
+                          style={{
+                            padding: '4px 8px',
+                            borderRadius: 'var(--radius-sm)',
+                            background: 'rgba(239, 68, 68, 0.15)',
+                            border: '1px solid rgba(239, 68, 68, 0.3)',
+                            color: '#f87171',
+                            fontSize: '11px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -462,6 +786,61 @@ export const SettingsApp = () => {
                   <Zap size={22} color="#ff0055" />
                   <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Cyberpunk</span>
                 </button>
+                <button
+                  onClick={() => setTheme('high-contrast')}
+                  style={{
+                    padding: '16px',
+                    borderRadius: 'var(--radius-md)',
+                    background: theme === 'high-contrast' ? 'rgba(0, 242, 254, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                    border: theme === 'high-contrast' ? '1px solid #00ffff' : '1px solid var(--glass-border)',
+                    color: 'var(--text-main)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  <ShieldCheck size={22} color="#00ffff" />
+                  <span style={{ fontSize: '13px', fontWeight: 'bold' }}>High Contrast</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <h4 style={{ fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Accessibility & Motion</h4>
+              <div
+                style={{
+                  padding: '16px',
+                  borderRadius: 'var(--radius-md)',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid var(--glass-border)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between'
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: '600' }}>Reduced Motion Mode</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Suppresses UI spring animations and smooth transitions for accessibility compliance
+                  </div>
+                </div>
+                <button
+                  onClick={handleToggleReducedMotion}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 'var(--radius-full)',
+                    border: 'none',
+                    background: reducedMotion ? 'var(--accent-color)' : 'rgba(255, 255, 255, 0.1)',
+                    color: reducedMotion ? '#000' : 'var(--text-main)',
+                    fontWeight: 'bold',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {reducedMotion ? 'Enabled' : 'Disabled'}
+                </button>
               </div>
             </div>
 
@@ -658,7 +1037,7 @@ export const SettingsApp = () => {
             <div>
               <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Privacy & Security</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Electron process isolation and sandbox guarantees
+                Electron process isolation, capability sandboxing, and penetration auditing
               </p>
             </div>
 
@@ -676,6 +1055,87 @@ export const SettingsApp = () => {
                 <Check size={16} /> <strong>External Navigation Guards:</strong> Popups and external URLs blocked
               </div>
             </div>
+
+            {/* Live Security Inspector & Audit */}
+            <div style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ fontSize: '14px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ShieldCheck size={18} color="var(--accent-color)" /> Live Security Sandboxing Audit
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Runs real-time penetration probes against path traversal, process leaks, and IPC boundaries
+                  </div>
+                </div>
+
+                <button
+                  disabled={isAuditing}
+                  onClick={handleRunSecurityAudit}
+                  style={{
+                    padding: '6px 16px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: isAuditing ? 'rgba(255,255,255,0.1)' : 'var(--accent-color)',
+                    color: isAuditing ? 'var(--text-muted)' : '#000',
+                    border: 'none',
+                    fontWeight: 'bold',
+                    fontSize: '12px',
+                    cursor: isAuditing ? 'wait' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <ShieldCheck size={14} /> {isAuditing ? 'Auditing...' : 'Run Security Audit'}
+                </button>
+              </div>
+
+              {securityAudit && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: 'var(--radius-sm)', background: securityAudit.passed ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)', border: securityAudit.passed ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(245,158,11,0.3)' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 'bold', color: securityAudit.passed ? '#34d399' : '#f59e0b' }}>
+                      Security Score: {securityAudit.score} / 100 ({securityAudit.passedCount} of {securityAudit.totalCount} tests passed)
+                    </span>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      Audited at {new Date(securityAudit.timestamp).toLocaleTimeString()}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {securityAudit.checks.map(check => (
+                      <div
+                        key={check.id}
+                        style={{
+                          padding: '8px 12px',
+                          background: 'rgba(255, 255, 255, 0.02)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: 'var(--radius-sm)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          fontSize: '12px'
+                        }}
+                      >
+                        <div>
+                          <strong>{check.name}:</strong> <span style={{ color: 'var(--text-muted)' }}>{check.details}</span>
+                        </div>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            padding: '2px 8px',
+                            borderRadius: '4px',
+                            background: check.passed ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+                            color: check.passed ? '#34d399' : '#f87171',
+                            fontWeight: 'bold'
+                          }}
+                        >
+                          {check.passed ? 'PASS' : 'FAIL'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -685,7 +1145,7 @@ export const SettingsApp = () => {
             <div>
               <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Keyboard Shortcuts</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Global operating system hotkeys
+                Global operating system hotkeys and conflict testing
               </p>
             </div>
 
@@ -707,6 +1167,74 @@ export const SettingsApp = () => {
                 </div>
               ))}
             </div>
+
+            {/* Hotkey Conflict Tester */}
+            <div style={{ padding: '16px', background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }}>Global Hotkey Conflict Checker</div>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+                Validate whether a custom keyboard accelerator conflicts with system or app bindings.
+              </p>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  value={hotkeyInput}
+                  onChange={(e) => setHotkeyInput(e.target.value)}
+                  placeholder="e.g. CommandOrControl+K or Alt+Tab"
+                  style={{
+                    flex: 1,
+                    padding: '8px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'rgba(0, 0, 0, 0.4)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--text-main)',
+                    fontSize: '13px'
+                  }}
+                />
+                <button
+                  onClick={handleCheckHotkeyConflict}
+                  style={{
+                    padding: '8px 16px',
+                    borderRadius: 'var(--radius-sm)',
+                    background: 'var(--accent-color)',
+                    color: '#000',
+                    fontWeight: 'bold',
+                    fontSize: '12px',
+                    border: 'none',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Check Conflict
+                </button>
+              </div>
+              {hotkeyConflictResult && (
+                <div
+                  style={{
+                    marginTop: '12px',
+                    padding: '10px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    fontSize: '12px',
+                    background: hotkeyConflictResult.conflict ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                    border: hotkeyConflictResult.conflict ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(16,185,129,0.3)',
+                    color: hotkeyConflictResult.conflict ? '#f87171' : '#34d399',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  {hotkeyConflictResult.conflict ? (
+                    <>
+                      <AlertCircle size={16} />
+                      <span>Conflict detected with: <strong>{hotkeyConflictResult.existing?.description || hotkeyConflictResult.existing?.action || 'Registered System Hotkey'}</strong></span>
+                    </>
+                  ) : (
+                    <>
+                      <Check size={16} />
+                      <span>Accelerator combination is available and conflict-free.</span>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -714,25 +1242,270 @@ export const SettingsApp = () => {
         {activeTab === 'apps' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div>
-              <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Installed Applications</h3>
+              <h3 style={{ fontSize: '20px', fontWeight: 'bold' }}>Application Management</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Catalog of built-in system applications
+                Installed apps, default file associations, and permission sandboxing
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {allApps.map(app => (
-                <div key={app.id} style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid var(--glass-border)', borderRadius: 'var(--radius-md)', padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div>
-                    <div style={{ fontSize: '13px', fontWeight: 'bold' }}>{app.name} ({app.title})</div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{app.desc}</div>
-                  </div>
-                  <span style={{ fontSize: '11px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-color)', padding: '2px 8px', borderRadius: '4px' }}>
-                    {app.category}
-                  </span>
-                </div>
+            {/* Sub-tab navigation */}
+            <div style={{ display: 'flex', gap: '8px', borderBottom: '1px solid var(--glass-border)', paddingBottom: '8px' }}>
+              {[
+                { id: 'installed', label: 'Installed Apps' },
+                { id: 'defaults', label: 'Default Associations' },
+                { id: 'permissions', label: 'Permissions Sandbox' }
+              ].map(sub => (
+                <button
+                  key={sub.id}
+                  onClick={() => setAppsSubTab(sub.id)}
+                  style={{
+                    padding: '6px 14px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: 'none',
+                    background: appsSubTab === sub.id ? 'var(--accent-color)' : 'rgba(255, 255, 255, 0.05)',
+                    color: appsSubTab === sub.id ? '#000' : 'var(--text-main)',
+                    fontWeight: appsSubTab === sub.id ? 'bold' : 'normal',
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {sub.label}
+                </button>
               ))}
             </div>
+
+            {/* 1. Installed Apps Catalog */}
+            {appsSubTab === 'installed' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {allApps.map(app => (
+                  <div
+                    key={app.id}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      border: '1px solid var(--glass-border)',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '12px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 'bold' }}>{app.name} ({app.title})</div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{app.desc}</div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '11px', background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-color)', padding: '2px 8px', borderRadius: '4px' }}>
+                        {app.category}
+                      </span>
+                      <button
+                        onClick={() => {
+                          handleSelectAppForPerms(app.id);
+                          setAppsSubTab('permissions');
+                        }}
+                        style={{
+                          fontSize: '11px',
+                          background: 'rgba(255, 255, 255, 0.08)',
+                          color: 'var(--text-main)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: '4px',
+                          padding: '3px 8px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Permissions
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 2. Default Associations */}
+            {appsSubTab === 'defaults' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                  Configure which applications automatically launch when opening specific file extensions:
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {Object.entries(associations).map(([ext, appId]) => (
+                    <div
+                      key={ext}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '10px 14px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        borderRadius: 'var(--radius-sm)',
+                        border: '1px solid var(--glass-border)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <kbd style={{ background: 'rgba(0, 242, 254, 0.15)', color: 'var(--accent-color)', padding: '2px 8px', borderRadius: '4px', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                          .{ext}
+                        </kbd>
+                      </div>
+                      <select
+                        value={appId}
+                        onChange={(e) => handleChangeDefaultApp(ext, e.target.value)}
+                        style={{
+                          background: '#0f172a',
+                          color: 'var(--text-main)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '4px 10px',
+                          fontSize: '12px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {allApps.map(a => (
+                          <option key={a.id} value={a.id}>{a.title || a.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Add new extension association */}
+                <div
+                  style={{
+                    marginTop: '8px',
+                    padding: '12px',
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px dashed var(--glass-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px'
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={newExt}
+                    onChange={(e) => setNewExt(e.target.value)}
+                    placeholder="e.g. log, csv, yaml"
+                    style={{
+                      width: '140px',
+                      padding: '6px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'rgba(0,0,0,0.4)',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--text-main)',
+                      fontSize: '12px'
+                    }}
+                  />
+                  <select
+                    value={newExtApp}
+                    onChange={(e) => setNewExtApp(e.target.value)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: '#0f172a',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--text-main)',
+                      fontSize: '12px'
+                    }}
+                  >
+                    {allApps.map(a => (
+                      <option key={a.id} value={a.id}>{a.title || a.name}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={handleAddAssociation}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--accent-color)',
+                      color: '#000',
+                      border: 'none',
+                      fontWeight: 'bold',
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}
+                  >
+                    <Plus size={14} /> Associate
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 3. Permissions Sandbox */}
+            {appsSubTab === 'permissions' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Target Application:</span>
+                  <select
+                    value={selectedAppId}
+                    onChange={(e) => handleSelectAppForPerms(e.target.value)}
+                    style={{
+                      background: '#0f172a',
+                      color: 'var(--text-main)',
+                      border: '1px solid var(--glass-border)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '6px 12px',
+                      fontSize: '13px',
+                      fontWeight: 'bold',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {allApps.map(a => (
+                      <option key={a.id} value={a.id}>{a.title || a.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {Object.entries(appPerms || {}).map(([permKey, granted]) => (
+                    <div
+                      key={permKey}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '12px 16px',
+                        background: 'rgba(255, 255, 255, 0.04)',
+                        borderRadius: 'var(--radius-md)',
+                        border: '1px solid var(--glass-border)'
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '13px', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Lock size={14} color="var(--accent-color)" /> {permKey}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          {permKey === 'fs:read' && 'Permission to read files and virtual disk directories'}
+                          {permKey === 'fs:write' && 'Permission to create, update, and delete files'}
+                          {permKey === 'notifications' && 'Permission to post toast alerts and notification center items'}
+                          {permKey === 'clipboard' && 'Permission to read and write system clipboard contents'}
+                          {permKey === 'network' && 'Permission to access network sockets and fetch web endpoints'}
+                          {permKey === 'audio' && 'Permission to generate audio chime playback'}
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => handleTogglePermission(permKey)}
+                        style={{
+                          padding: '6px 14px',
+                          borderRadius: 'var(--radius-full)',
+                          border: 'none',
+                          background: granted ? '#10b981' : 'rgba(239, 68, 68, 0.2)',
+                          color: granted ? '#000' : '#f87171',
+                          fontWeight: 'bold',
+                          fontSize: '12px',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {granted ? 'Granted' : 'Denied'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

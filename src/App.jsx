@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { DesktopProvider, useDesktop } from './desktop/desktopStore.jsx';
 import { ErrorBoundary } from './components/system/ErrorBoundary.jsx';
+import { DialogProvider } from './components/system/DialogContext.jsx';
 import { useKeyboardShortcuts } from './desktop/keyboard/useKeyboardShortcuts.js';
 import { BootScreen } from './components/BootScreen.jsx';
 import { LockScreen } from './desktop/LockScreen.jsx';
@@ -63,7 +64,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <DesktopProvider>
-        <DesktopShell />
+        <DialogProvider>
+          <DesktopShell />
+        </DialogProvider>
       </DesktopProvider>
     </ErrorBoundary>
   );

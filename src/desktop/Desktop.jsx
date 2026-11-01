@@ -15,7 +15,9 @@ import {
   FileText,
   Gamepad2,
   Palette,
-  Calculator
+  Calculator,
+  ShoppingBag,
+  Gauge
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -31,7 +33,9 @@ const ICON_MAP = {
   FileText,
   Gamepad2,
   Palette,
-  Calculator
+  Calculator,
+  ShoppingBag,
+  Gauge
 };
 
 export const Desktop = () => {
