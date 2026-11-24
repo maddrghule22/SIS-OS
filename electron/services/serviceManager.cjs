@@ -9,6 +9,7 @@ const { storageService } = require('./storageService.cjs');
 const { powerService } = require('./powerService.cjs');
 const { securityService } = require('./securityService.cjs');
 const { resourceSampler } = require('./resourceSampler.cjs');
+const { clipboardService } = require('./clipboardService.cjs');
 
 const services = [
   systemService,
@@ -20,7 +21,8 @@ const services = [
   storageService,
   powerService,
   securityService,
-  resourceSampler
+  resourceSampler,
+  clipboardService
 ];
 
 const serviceManager = {

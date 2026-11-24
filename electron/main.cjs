@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('path');
 const { registerAllIPCHandlers } = require('./ipc/index.cjs');
 const { serviceManager } = require('./services/serviceManager.cjs');
+const { hotkeyService } = require('./services/hotkeyService.cjs');
 const { logger } = require('./utils/logger.cjs');
 
 let mainWindow = null;
@@ -58,6 +59,7 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     logger.info('SIS OS Desktop Window Ready', { isDev, platform: process.platform, arch: process.arch });
+    hotkeyService.initialize(mainWindow);
     mainWindow.show();
   });
 
@@ -82,6 +84,7 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', async () => {
+  hotkeyService.unregisterAll();
   await serviceManager.stopAll();
 });
 

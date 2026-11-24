@@ -37,7 +37,7 @@ export const SearchOverlay = () => {
     let active = true;
     searchService.search(query).then(res => {
       if (active) {
-        setResults(res.results);
+        setResults(Array.isArray(res) ? res : (res?.results || []));
         setSelectedIndex(0);
       }
     });

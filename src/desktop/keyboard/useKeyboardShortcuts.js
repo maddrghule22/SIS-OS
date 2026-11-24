@@ -83,9 +83,27 @@ export const useKeyboardShortcuts = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+
+    // Listen to global OS hotkey events triggered from Electron main process
+    let unsubHotkeys = null;
+    if (typeof window !== 'undefined' && window.sisOS?.hotkeys?.onTriggered) {
+      unsubHotkeys = window.sisOS.hotkeys.onTriggered(({ action }) => {
+        if (action === 'search:toggle') {
+          setIsSearchOpen(prev => !prev);
+          setIsStartOpen(false);
+          setIsNotificationOpen(false);
+        } else if (action === 'systemMonitor:open') {
+          openWindow('systemMonitor');
+        }
+      });
+    }
+
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      if (typeof unsubHotkeys === 'function') {
+        unsubHotkeys();
+      }
     };
   }, [
     openWindow,
