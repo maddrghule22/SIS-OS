@@ -10,6 +10,8 @@ import { virtualNetworkService } from '../../services/virtualNetworkService.js';
 import { soundThemeService } from '../../services/soundThemeService.js';
 import { cronService } from '../../services/cronService.js';
 import { logger } from '../../services/logger.js';
+import { environmentService } from '../../services/environmentService.js';
+import { shellInterpreterService } from '../../services/shellInterpreterService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -62,27 +64,55 @@ export const TerminalApp = () => {
   };
 
   const handleCommand = async (rawCmd) => {
-    const cmd = rawCmd.trim();
-    if (!cmd) {
-      addLinesToActiveTab(`user@SIS-OS:${activeTab.cwd}$ `);
+    const rawTrimmed = rawCmd.trim();
+    if (!rawTrimmed) {
+      setTabs(prev => prev.map(t => t.id === activeTabId ? { ...t, lines: [...t.lines, `user@SIS-OS:${activeTab.cwd}$ `] } : t));
       return;
     }
 
-    const promptLine = `user@SIS-OS:${activeTab.cwd}$ ${cmd}`;
-    const parts = cmd.split(/\s+/);
-    const root = parts[0].toLowerCase();
-    const args = parts.slice(1);
-
+    const promptLine = `user@SIS-OS:${activeTab.cwd}$ ${rawTrimmed}`;
     // Save to history
     setTabs(prev => prev.map(t => {
       if (t.id !== activeTabId) return t;
       return {
         ...t,
-        history: [...t.history, cmd],
+        history: [...t.history, rawTrimmed],
         historyIndex: t.history.length + 1,
         lines: [...t.lines, promptLine]
       };
     }));
+
+    // Variable expansion
+    const cmd = environmentService.expand(rawTrimmed);
+
+    // Parse redirection and pipes
+    const { command: baseCmd, redirection } = shellInterpreterService.parseRedirection(cmd);
+    const pipeSegments = shellInterpreterService.parsePipes(baseCmd);
+    const mainCommand = pipeSegments[0] || '';
+    const pipeFilters = pipeSegments.slice(1);
+
+    const hasPipelineOrRedir = pipeFilters.length > 0 || Boolean(redirection);
+    const capturedOutput = [];
+
+    // Shadow output appender for redirection and pipeline buffering
+    const addLinesToActiveTab = (newLines) => {
+      if (hasPipelineOrRedir) {
+        if (Array.isArray(newLines)) capturedOutput.push(...newLines);
+        else if (newLines) capturedOutput.push(String(newLines));
+      } else {
+        setTabs(prev => prev.map(t => {
+          if (t.id !== activeTabId) return t;
+          return {
+            ...t,
+            lines: [...t.lines, ...(Array.isArray(newLines) ? newLines : [newLines])]
+          };
+        }));
+      }
+    };
+
+    const parts = mainCommand.split(/\s+/);
+    const root = parts[0]?.toLowerCase();
+    const args = parts.slice(1);
 
     // Built-in Terminal Commands
     switch (root) {
@@ -120,6 +150,12 @@ export const TerminalApp = () => {
           '  sound theme [id]   Inspect or switch synthesized audio theme',
           '  crontab <list|run> Manage background scheduled cron daemons',
           '  journalctl [count] Query structured OS journal event stream',
+          '  export <KEY=VAL>   Set environment variable or print all',
+          '  env / printenv     Print all active environment variables',
+          '  unset <KEY>        Remove an environment variable',
+          '  sh <script.sh>     Execute multi-line virtual shell script',
+          '  | (grep, wc, head) Pipe stdout stream to filter command',
+          '  > / >> <file>      Redirect command output to file',
           '  neofetch / sysinfo Display system specifications banner',
           '  echo <text>        Echo text output',
           '  whoami             Print current user',
@@ -524,8 +560,103 @@ export const TerminalApp = () => {
         addLinesToActiveTab(args.join(' '));
         break;
 
+      case 'export': {
+        if (!args[0]) {
+          const all = environmentService.getAll();
+          const lines = Object.entries(all).map(([k, v]) => `declare -x ${k}="${v}"`);
+          addLinesToActiveTab(lines);
+        } else {
+          try {
+            environmentService.exportFromString(args.join(' '));
+          } catch (err) {
+            addLinesToActiveTab(`export: ${err.message}`);
+          }
+        }
+        break;
+      }
+
+      case 'env':
+      case 'printenv': {
+        const all = environmentService.getAll();
+        const lines = Object.entries(all).map(([k, v]) => `${k}=${v}`);
+        addLinesToActiveTab(lines);
+        break;
+      }
+
+      case 'unset': {
+        if (!args[0]) {
+          addLinesToActiveTab('Usage: unset <VARIABLE_NAME>');
+        } else {
+          environmentService.delete(args[0]);
+        }
+        break;
+      }
+
+      case 'sh':
+      case 'bash':
+      case 'source': {
+        const scriptFile = args[0];
+        if (!scriptFile) {
+          addLinesToActiveTab('Usage: sh <script.sh>');
+          break;
+        }
+        try {
+          const sep = activeTab.cwd.includes('\\') ? '\\' : '/';
+          const resolved = scriptFile.startsWith('/') || scriptFile.includes(':') 
+            ? scriptFile 
+            : `${activeTab.cwd}${sep}${scriptFile}`;
+          const scriptContent = await fsService.readFile(resolved);
+          await shellInterpreterService.runScript(
+            scriptContent,
+            async (line) => {
+              await handleCommand(line);
+            },
+            activeTab.cwd
+          );
+        } catch (err) {
+          addLinesToActiveTab(`sh: ${err.message}`);
+        }
+        break;
+      }
+
       default:
         addLinesToActiveTab(`sis-shell: command not found: ${root}. Type "help" for available commands.`);
+    }
+
+    // Flush pipeline filters and output redirection
+    if (hasPipelineOrRedir) {
+      let finalLines = capturedOutput;
+      for (const filter of pipeFilters) {
+        finalLines = shellInterpreterService.applyPipeFilter(finalLines, filter);
+      }
+      if (redirection) {
+        try {
+          await shellInterpreterService.handleOutputRedirection(finalLines, redirection, activeTab.cwd);
+          setTabs(prev => prev.map(t => {
+            if (t.id !== activeTabId) return t;
+            return {
+              ...t,
+              lines: [...t.lines, `[Output redirected to ${redirection.targetPath}]`]
+            };
+          }));
+        } catch (err) {
+          setTabs(prev => prev.map(t => {
+            if (t.id !== activeTabId) return t;
+            return {
+              ...t,
+              lines: [...t.lines, `Redirect Error: ${err.message}`]
+            };
+          }));
+        }
+      } else if (finalLines.length > 0) {
+        setTabs(prev => prev.map(t => {
+          if (t.id !== activeTabId) return t;
+          return {
+            ...t,
+            lines: [...t.lines, ...finalLines]
+          };
+        }));
+      }
     }
   };
 
