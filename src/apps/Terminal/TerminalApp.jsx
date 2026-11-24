@@ -8,6 +8,8 @@ import { appStoreService } from '../../services/appStoreService.js';
 import { snapshotService } from '../../services/snapshotService.js';
 import { virtualNetworkService } from '../../services/virtualNetworkService.js';
 import { soundThemeService } from '../../services/soundThemeService.js';
+import { cronService } from '../../services/cronService.js';
+import { logger } from '../../services/logger.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -116,6 +118,8 @@ export const TerminalApp = () => {
           '  nslookup <host>    Query internal DNS resolver for A-record',
           '  ifconfig           Display network adapter IP and statistics',
           '  sound theme [id]   Inspect or switch synthesized audio theme',
+          '  crontab <list|run> Manage background scheduled cron daemons',
+          '  journalctl [count] Query structured OS journal event stream',
           '  neofetch / sysinfo Display system specifications banner',
           '  echo <text>        Echo text output',
           '  whoami             Print current user',
@@ -459,6 +463,60 @@ export const TerminalApp = () => {
         } else {
           addLinesToActiveTab('Usage: sound theme [classic | cyberpunk | retro8bit | minimalist]');
         }
+        break;
+      }
+
+      case 'crontab': {
+        const sub = args[0];
+        if (sub === 'list' || !sub) {
+          const jobs = cronService.getJobs();
+          const lines = ['VIRTUAL CRON SCHEDULED DAEMONS:', '──────────────────────────────────────────────────────────'];
+          jobs.forEach(j => {
+            const status = j.enabled ? '[ENABLED]' : '[PAUSED]';
+            lines.push(`${j.id.padEnd(24)} ${status.padEnd(10)} every ${String(j.intervalSec).padEnd(3)}s  runs:${String(j.runCount).padEnd(4)} last:${j.lastResult}`);
+          });
+          addLinesToActiveTab(lines);
+        } else if (sub === 'run') {
+          const id = args[1];
+          if (!id) {
+            addLinesToActiveTab('Usage: crontab run <job_id>');
+            break;
+          }
+          try {
+            addLinesToActiveTab(`Executing task "${id}"...`);
+            const res = await cronService.triggerJob(id);
+            addLinesToActiveTab(`Job ${res.jobName}: ${res.status} (${res.durationMs}ms)`);
+          } catch (err) {
+            addLinesToActiveTab(`crontab: ${err.message}`);
+          }
+        } else if (sub === 'toggle') {
+          const id = args[1];
+          if (!id) {
+            addLinesToActiveTab('Usage: crontab toggle <job_id>');
+            break;
+          }
+          try {
+            const state = cronService.toggleJob(id);
+            addLinesToActiveTab(`Job ${id} is now ${state ? 'ENABLED' : 'PAUSED'}.`);
+          } catch (err) {
+            addLinesToActiveTab(`crontab: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab('Usage: crontab <list | run <id> | toggle <id>>');
+        }
+        break;
+      }
+
+      case 'journalctl':
+      case 'dmesg': {
+        const allLogs = logger.getLogs();
+        const count = parseInt(args[0], 10) || 15;
+        const recent = allLogs.slice(-count);
+        const lines = [`-- Logs begin at boot -- showing last ${recent.length} entries`];
+        recent.forEach(l => {
+          lines.push(`${new Date(l.timestamp).toLocaleTimeString()} [${l.level.padEnd(5)}] ${l.message}`);
+        });
+        addLinesToActiveTab(lines);
         break;
       }
 

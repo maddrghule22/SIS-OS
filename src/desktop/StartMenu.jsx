@@ -22,7 +22,8 @@ import {
   Gamepad2,
   ShoppingBag,
   HardDrive,
-  Gauge
+  Gauge,
+  FileText
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -39,7 +40,8 @@ const ICON_MAP = {
   Gamepad2,
   ShoppingBag,
   HardDrive,
-  Gauge
+  Gauge,
+  FileText
 };
 
 export const StartMenu = () => {

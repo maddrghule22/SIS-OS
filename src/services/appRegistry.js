@@ -273,6 +273,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.read', 'filesystem.write', 'process.read'],
     keywords: ['benchmark', 'performance', 'speed', 'cpu', 'memory', 'score', 'stress', 'test']
+  },
+  {
+    id: 'logViewer',
+    name: 'Log Viewer',
+    title: 'System Journal & Cron Diagnostics',
+    icon: 'FileText',
+    category: 'system',
+    color: '#8b5cf6',
+    desc: 'Query OS event logs, audit traces, and inspect scheduled background cron daemons',
+    singleton: true,
+    defaultWidth: 840,
+    defaultHeight: 560,
+    minWidth: 500,
+    minHeight: 360,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read'],
+    keywords: ['logs', 'journal', 'journalctl', 'cron', 'daemons', 'diagnostics', 'events', 'audit']
   }
 ];
 

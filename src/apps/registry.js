@@ -16,6 +16,7 @@ import { NetworkInspectorApp } from './NetworkInspector/NetworkInspectorApp.jsx'
 import { AppStoreApp } from './AppStore/AppStoreApp.jsx';
 import { DiskManagerApp } from './DiskManager/DiskManagerApp.jsx';
 import { BenchmarkApp } from './Benchmark/BenchmarkApp.jsx';
+import { LogViewerApp } from './LogViewer/LogViewerApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -32,7 +33,8 @@ export const APP_COMPONENTS = {
   networkInspector: NetworkInspectorApp,
   appStore: AppStoreApp,
   diskManager: DiskManagerApp,
-  benchmark: BenchmarkApp
+  benchmark: BenchmarkApp,
+  logViewer: LogViewerApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
