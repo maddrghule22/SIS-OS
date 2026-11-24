@@ -23,7 +23,8 @@ import {
   ShoppingBag,
   HardDrive,
   Gauge,
-  FileText
+  FileText,
+  Cpu
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -41,7 +42,8 @@ const ICON_MAP = {
   ShoppingBag,
   HardDrive,
   Gauge,
-  FileText
+  FileText,
+  Cpu
 };
 
 export const StartMenu = () => {

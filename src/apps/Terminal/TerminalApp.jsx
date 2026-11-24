@@ -12,6 +12,7 @@ import { cronService } from '../../services/cronService.js';
 import { logger } from '../../services/logger.js';
 import { environmentService } from '../../services/environmentService.js';
 import { shellInterpreterService } from '../../services/shellInterpreterService.js';
+import { deviceManagerService } from '../../services/deviceManagerService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -154,6 +155,8 @@ export const TerminalApp = () => {
           '  env / printenv     Print all active environment variables',
           '  unset <KEY>        Remove an environment variable',
           '  sh <script.sh>     Execute multi-line virtual shell script',
+          '  lspci / lsusb      Enumerate PCIe and USB hardware controllers',
+          '  acpi               Show battery state, thermal and power plan',
           '  | (grep, wc, head) Pipe stdout stream to filter command',
           '  > / >> <file>      Redirect command output to file',
           '  neofetch / sysinfo Display system specifications banner',
@@ -616,6 +619,34 @@ export const TerminalApp = () => {
         } catch (err) {
           addLinesToActiveTab(`sh: ${err.message}`);
         }
+        break;
+      }
+
+      case 'lspci': {
+        const pciDevices = deviceManagerService.getDevices().filter(d => d.bus === 'PCIe');
+        const lines = pciDevices.map((d, i) => `00:0${i}.0 ${d.category} controller: ${d.name} [${d.vendorId}:${d.productId}]`);
+        addLinesToActiveTab(lines);
+        break;
+      }
+
+      case 'lsusb': {
+        const usbDevices = deviceManagerService.getDevices().filter(d => d.bus === 'USB' || d.category === 'USB');
+        const lines = usbDevices.map((d, i) => `Bus 001 Device 00${i + 1}: ID ${d.vendorId.replace('0x', '')}:${d.productId.replace('0x', '')} ${d.name}`);
+        addLinesToActiveTab(lines);
+        break;
+      }
+
+      case 'acpi': {
+        const plan = deviceManagerService.getPowerPlan();
+        const dev = deviceManagerService.getDeviceById('power_acpi_0');
+        const pct = dev?.details?.batteryPercent ?? 100;
+        const state = dev?.details?.isCharging ? 'Charging' : 'Discharging';
+        addLinesToActiveTab([
+          `Battery 0: ${state}, ${pct}%`,
+          `AC Adapter 0: on-line`,
+          `Thermal 0: ok, 42.0 degrees C`,
+          `Power Profile: [${plan.toUpperCase()}]`
+        ]);
         break;
       }
 

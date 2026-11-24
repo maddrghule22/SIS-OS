@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-48%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-53%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (48 unit tests across all 10 OS stages, subsystems, services and registries):
+Executes the full automated test suite (53 unit tests across all 11 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```
@@ -114,6 +114,7 @@ npm test
 | **Control Center** | Quick Settings & Toggles | Fast access to Wi-Fi, Bluetooth, Night Light, Volume, Brightness, and DND controls. |
 | **Benchmark** | Real-time System Stress Test | Multi-threaded CPU, memory bandwidth, and storage throughput stress tests with scoring. |
 | **Log Viewer** | System Journal & Cron Diagnostics | Query structured OS event stream, mask sensitive tokens, and monitor background cron daemons. |
+| **Device Manager** | Hardware & Peripheral Controller | Inspect PCIe, USB, UART and ACPI virtual hardware, hot-plug flash drives, and configure power plans. |
 | **Media Player** | Audio Player & Synth | Web Audio API visualizer with playback controls. |
 | **Network Inspector** | Interface Diagnostics | Real adapter discovery, IPv4/MAC address tables, ping latency diagnostics. |
 | **Canvas Paint** | Drawing & Graphics Tool | Freehand sketching canvas with brush controls and image exporter. |

@@ -291,6 +291,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.read'],
     keywords: ['logs', 'journal', 'journalctl', 'cron', 'daemons', 'diagnostics', 'events', 'audit']
+  },
+  {
+    id: 'deviceManager',
+    name: 'Device Manager',
+    title: 'Hardware & Peripheral Controller',
+    icon: 'Cpu',
+    category: 'system',
+    color: '#00f2fe',
+    desc: 'Inspect PCIe, USB, UART, and ACPI virtual hardware, attach flash drives, and configure power plans',
+    singleton: true,
+    defaultWidth: 860,
+    defaultHeight: 560,
+    minWidth: 520,
+    minHeight: 360,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['system.power'],
+    keywords: ['device', 'hardware', 'usb', 'pci', 'pci-e', 'pci-express', 'gpu', 'serial', 'uart', 'battery', 'power']
   }
 ];
 
