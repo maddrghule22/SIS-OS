@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-31%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-37%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (31 unit tests across all 7 OS stages, subsystems, services and registries):
+Executes the full automated test suite (37 unit tests across all 8 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```

@@ -15,6 +15,7 @@ import { healthMonitorService } from '../../services/healthMonitorService.js';
 import { snapshotService } from '../../services/snapshotService.js';
 import { virtualProcessService } from '../../services/virtualProcessService.js';
 import { virtualDiskService } from '../../services/virtualDiskService.js';
+import { soundThemeService, SOUND_THEMES } from '../../services/soundThemeService.js';
 import { useSystemDialog } from '../../components/system/DialogContext.jsx';
 import {
   Cpu,
@@ -940,9 +941,52 @@ export const SettingsApp = () => {
               </button>
             </div>
 
-            <div>
+            {/* Sound Themes */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ fontSize: '14px', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                Sound Profile Themes
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+                {soundThemeService.getAvailableThemes().map((st) => {
+                  const isCurrent = soundThemeService.getCurrentTheme().id === st.id;
+                  return (
+                    <div
+                      key={st.id}
+                      onClick={() => {
+                        soundThemeService.setTheme(st.id);
+                        soundThemeService.playThemedSuccess();
+                      }}
+                      style={{
+                        background: isCurrent ? 'rgba(0, 242, 254, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                        border: isCurrent ? '1px solid var(--accent-color)' : '1px solid var(--glass-border)',
+                        borderRadius: 'var(--radius-md)',
+                        padding: '12px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '13px', fontWeight: 'bold', color: isCurrent ? 'var(--accent-color)' : 'var(--text-main)' }}>
+                          {st.name}
+                        </span>
+                        <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.06)', fontFamily: 'var(--font-mono)' }}>
+                          {st.waveform}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        {st.description}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
               <button
-                onClick={() => sound.playBootChime()}
+                onClick={() => soundThemeService.playThemedBoot()}
                 style={{
                   padding: '8px 16px',
                   borderRadius: 'var(--radius-sm)',
@@ -956,7 +1000,24 @@ export const SettingsApp = () => {
                   fontSize: '13px'
                 }}
               >
-                <Play size={14} color="var(--accent-color)" /> Test Boot Chime Arpeggio
+                <Play size={14} color="var(--accent-color)" /> Test Theme Boot Chime
+              </button>
+              <button
+                onClick={() => soundThemeService.playThemedClick()}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid var(--glass-border)',
+                  color: 'var(--text-main)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '13px'
+                }}
+              >
+                <Play size={14} color="#10b981" /> Test Theme Click
               </button>
             </div>
           </div>

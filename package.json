@@ -9,8 +9,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
+    "test:stage8": "node --test tests/stage8Services.test.mjs",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && electron .\"",
-    "electron:start": "electron ."
+    "electron:start": "npm run build && electron .",
+    "start": "npm run electron:start"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

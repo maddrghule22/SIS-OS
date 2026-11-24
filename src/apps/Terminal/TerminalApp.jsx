@@ -6,6 +6,8 @@ import { virtualProcessService } from '../../services/virtualProcessService.js';
 import { virtualDiskService } from '../../services/virtualDiskService.js';
 import { appStoreService } from '../../services/appStoreService.js';
 import { snapshotService } from '../../services/snapshotService.js';
+import { virtualNetworkService } from '../../services/virtualNetworkService.js';
+import { soundThemeService } from '../../services/soundThemeService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -110,6 +112,10 @@ export const TerminalApp = () => {
           '  vdisk unmount <id> Dismount virtual volume',
           '  backup list        List point-in-time system snapshots',
           '  backup create [n]  Create system recovery snapshot',
+          '  ping <host>        Send ICMP echo request packets to host',
+          '  nslookup <host>    Query internal DNS resolver for A-record',
+          '  ifconfig           Display network adapter IP and statistics',
+          '  sound theme [id]   Inspect or switch synthesized audio theme',
           '  neofetch / sysinfo Display system specifications banner',
           '  echo <text>        Echo text output',
           '  whoami             Print current user',
@@ -368,6 +374,90 @@ export const TerminalApp = () => {
           }
         } else {
           addLinesToActiveTab('Usage: backup <list | create [name]>');
+        }
+        break;
+      }
+
+      case 'ping': {
+        const target = args[0];
+        if (!target) {
+          addLinesToActiveTab('Usage: ping <hostname | ip_address> [count]');
+          break;
+        }
+        const count = parseInt(args[1], 10) || 4;
+        addLinesToActiveTab(`PING ${target} (56 data bytes):`);
+        try {
+          const report = await virtualNetworkService.ping(target, count);
+          const out = report.pings.map(p => 
+            p.timeMs ? `64 bytes from ${p.ip}: icmp_seq=${p.seq} ttl=${p.ttl} time=${p.timeMs} ms` : `Request timeout for icmp_seq ${p.seq}`
+          );
+          out.push(`--- ${target} ping statistics ---`);
+          out.push(`${report.sent} packets transmitted, ${report.received} received, ${report.packetLossPercent}% packet loss`);
+          if (report.avgLatencyMs) {
+            out.push(`round-trip avg = ${report.avgLatencyMs} ms`);
+          }
+          addLinesToActiveTab(out);
+        } catch (err) {
+          addLinesToActiveTab(`ping: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'nslookup':
+      case 'dig': {
+        const host = args[0];
+        if (!host) {
+          addLinesToActiveTab('Usage: nslookup <hostname>');
+          break;
+        }
+        const ip = virtualNetworkService.resolveDns(host);
+        addLinesToActiveTab([
+          `Server:   sis-dns.internal`,
+          `Address:  10.0.0.1#53`,
+          '',
+          `Name:     ${host}`,
+          `Address:  ${ip || 'Non-existent domain (NXDOMAIN)'}`
+        ]);
+        break;
+      }
+
+      case 'ifconfig':
+      case 'ip': {
+        const ifaces = virtualNetworkService.getInterfaces();
+        const lines = [];
+        ifaces.forEach(i => {
+          lines.push(`${i.name}: flags=${i.status.toUpperCase()} mtu ${i.mtu}`);
+          lines.push(`        inet ${i.ip} netmask ${i.netmask}${i.gateway ? ` broadcast ${i.gateway}` : ''}`);
+          lines.push(`        ether ${i.mac} (Virtual ${i.type})`);
+          lines.push(`        RX packets ${i.rxPackets} bytes ${i.rxBytes} (${(i.rxBytes / (1024 * 1024)).toFixed(1)} MB)`);
+          lines.push(`        TX packets ${i.txPackets} bytes ${i.txBytes} (${(i.txBytes / (1024 * 1024)).toFixed(1)} MB)`);
+          lines.push('');
+        });
+        addLinesToActiveTab(lines);
+        break;
+      }
+
+      case 'sound': {
+        const sub = args[0];
+        if (sub === 'theme') {
+          const targetTheme = args[1];
+          if (!targetTheme) {
+            const current = soundThemeService.getCurrentTheme();
+            const all = soundThemeService.getAvailableThemes();
+            const lines = [`Current Sound Theme: ${current.name} (${current.id})`, 'Available Themes:'];
+            all.forEach(t => lines.push(`  - ${t.id.padEnd(12)}: ${t.name} [${t.waveform}]`));
+            addLinesToActiveTab(lines);
+          } else {
+            try {
+              const th = soundThemeService.setTheme(targetTheme);
+              soundThemeService.playThemedSuccess();
+              addLinesToActiveTab(`Sound theme switched to: ${th.name}`);
+            } catch (err) {
+              addLinesToActiveTab(`sound: ${err.message}`);
+            }
+          }
+        } else {
+          addLinesToActiveTab('Usage: sound theme [classic | cyberpunk | retro8bit | minimalist]');
         }
         break;
       }
