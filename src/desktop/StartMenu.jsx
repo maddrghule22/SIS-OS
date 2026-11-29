@@ -24,7 +24,8 @@ import {
   HardDrive,
   Gauge,
   FileText,
-  Cpu
+  Cpu,
+  Archive
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -43,7 +44,8 @@ const ICON_MAP = {
   HardDrive,
   Gauge,
   FileText,
-  Cpu
+  Cpu,
+  Archive
 };
 
 export const StartMenu = () => {

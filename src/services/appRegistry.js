@@ -309,6 +309,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['system.power'],
     keywords: ['device', 'hardware', 'usb', 'pci', 'pci-e', 'pci-express', 'gpu', 'serial', 'uart', 'battery', 'power']
+  },
+  {
+    id: 'archiveManager',
+    name: 'Archive Manager',
+    title: 'Virtual Archive & Compression Studio',
+    icon: 'Archive',
+    category: 'utilities',
+    color: '#38bdf8',
+    desc: 'Inspect, compress, checksum, and extract virtual archives (.sfs, .tar, .zip)',
+    singleton: false,
+    defaultWidth: 840,
+    defaultHeight: 540,
+    minWidth: 520,
+    minHeight: 360,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write'],
+    keywords: ['archive', 'zip', 'tar', 'unzip', 'compress', 'extract', 'backup', 'checksum', 'sfs']
   }
 ];
 

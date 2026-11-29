@@ -13,6 +13,7 @@ import { logger } from '../../services/logger.js';
 import { environmentService } from '../../services/environmentService.js';
 import { shellInterpreterService } from '../../services/shellInterpreterService.js';
 import { deviceManagerService } from '../../services/deviceManagerService.js';
+import { archiveService } from '../../services/archiveService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -157,6 +158,8 @@ export const TerminalApp = () => {
           '  sh <script.sh>     Execute multi-line virtual shell script',
           '  lspci / lsusb      Enumerate PCIe and USB hardware controllers',
           '  acpi               Show battery state, thermal and power plan',
+          '  tar -c|-x|-t       Archive, extract, or list files (.tar/.sfs)',
+          '  zip / unzip        Create or extract virtual archive files',
           '  | (grep, wc, head) Pipe stdout stream to filter command',
           '  > / >> <file>      Redirect command output to file',
           '  neofetch / sysinfo Display system specifications banner',
@@ -647,6 +650,117 @@ export const TerminalApp = () => {
           `Thermal 0: ok, 42.0 degrees C`,
           `Power Profile: [${plan.toUpperCase()}]`
         ]);
+        break;
+      }
+
+      case 'tar': {
+        if (args.length === 0) {
+          addLinesToActiveTab('Usage: tar -cvf <archive> <file...> | tar -xvf <archive> [dest] | tar -tvf <archive>');
+          break;
+        }
+        const mode = args[0];
+        if (mode.includes('c')) {
+          const archName = args[1];
+          const files = args.slice(2);
+          if (!archName || files.length === 0) {
+            addLinesToActiveTab('tar: archive filename and at least one source file required');
+            break;
+          }
+          try {
+            const fullArchPath = archName.startsWith('/') ? archName : `${activeTab.cwd}/${archName}`;
+            const res = await archiveService.createArchive(fullArchPath, files, activeTab.cwd);
+            addLinesToActiveTab([
+              `Created archive ${archName} containing ${res.fileCount} file(s)`,
+              `Ratio: ${res.compressionRatio}% savings (${res.compressedSize} B / ${res.uncompressedSize} B)`
+            ]);
+          } catch (err) {
+            addLinesToActiveTab(`tar error: ${err.message}`);
+          }
+        } else if (mode.includes('x')) {
+          const archName = args[1];
+          const dest = args[2] || activeTab.cwd;
+          if (!archName) {
+            addLinesToActiveTab('tar: archive filename required');
+            break;
+          }
+          try {
+            const fullArchPath = archName.startsWith('/') ? archName : `${activeTab.cwd}/${archName}`;
+            const fullDest = dest.startsWith('/') ? dest : `${activeTab.cwd}/${dest}`;
+            const res = await archiveService.extractArchive(fullArchPath, fullDest);
+            addLinesToActiveTab([
+              `Extracted ${res.fileCount} file(s) into ${fullDest}:`,
+              ...res.extractedPaths.map(p => `  x ${p}`)
+            ]);
+          } catch (err) {
+            addLinesToActiveTab(`tar error: ${err.message}`);
+          }
+        } else if (mode.includes('t')) {
+          const archName = args[1];
+          if (!archName) {
+            addLinesToActiveTab('tar: archive filename required');
+            break;
+          }
+          try {
+            const fullArchPath = archName.startsWith('/') ? archName : `${activeTab.cwd}/${archName}`;
+            const manifest = await archiveService.listArchive(fullArchPath);
+            addLinesToActiveTab([
+              `Archive: ${archName} (${manifest.fileCount} files, created ${manifest.createdAt})`,
+              'SIZE     CHECKSUM  PATH',
+              '------------------------------------',
+              ...manifest.files.map(f => `${String(f.size).padEnd(8)} ${f.checksum}  ${f.path}`)
+            ]);
+          } catch (err) {
+            addLinesToActiveTab(`tar error: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab(`tar: unknown option '${mode}'. Use -c, -x, or -t.`);
+        }
+        break;
+      }
+
+      case 'zip': {
+        if (args.length < 2) {
+          addLinesToActiveTab('Usage: zip <archive.zip> <file1> [file2...]');
+          break;
+        }
+        const zipName = args[0];
+        const files = args.slice(1);
+        try {
+          const fullZipPath = zipName.startsWith('/') ? zipName : `${activeTab.cwd}/${zipName}`;
+          const res = await archiveService.createArchive(fullZipPath, files, activeTab.cwd);
+          addLinesToActiveTab([
+            `Packed ${res.fileCount} file(s) into ${zipName}`,
+            `Compressed size: ${res.compressedSize} B (${res.compressionRatio}% deflated)`
+          ]);
+        } catch (err) {
+          addLinesToActiveTab(`zip error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'unzip': {
+        if (args.length < 1) {
+          addLinesToActiveTab('Usage: unzip <archive.zip> [-d <destDir>]');
+          break;
+        }
+        const zipName = args[0];
+        let dest = activeTab.cwd;
+        const dIdx = args.indexOf('-d');
+        if (dIdx !== -1 && args[dIdx + 1]) {
+          dest = args[dIdx + 1];
+        }
+        try {
+          const fullZipPath = zipName.startsWith('/') ? zipName : `${activeTab.cwd}/${zipName}`;
+          const fullDest = dest.startsWith('/') ? dest : `${activeTab.cwd}/${dest}`;
+          const res = await archiveService.extractArchive(fullZipPath, fullDest);
+          addLinesToActiveTab([
+            `Archive: ${zipName}`,
+            ...res.extractedPaths.map(p => `  inflating: ${p}`),
+            `Total: ${res.fileCount} file(s) extracted.`
+          ]);
+        } catch (err) {
+          addLinesToActiveTab(`unzip error: ${err.message}`);
+        }
         break;
       }
 

@@ -18,6 +18,7 @@ import { DiskManagerApp } from './DiskManager/DiskManagerApp.jsx';
 import { BenchmarkApp } from './Benchmark/BenchmarkApp.jsx';
 import { LogViewerApp } from './LogViewer/LogViewerApp.jsx';
 import { DeviceManagerApp } from './DeviceManager/DeviceManagerApp.jsx';
+import { ArchiveManagerApp } from './ArchiveManager/ArchiveManagerApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -36,7 +37,8 @@ export const APP_COMPONENTS = {
   diskManager: DiskManagerApp,
   benchmark: BenchmarkApp,
   logViewer: LogViewerApp,
-  deviceManager: DeviceManagerApp
+  deviceManager: DeviceManagerApp,
+  archiveManager: ArchiveManagerApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
