@@ -21,6 +21,7 @@ import { DeviceManagerApp } from './DeviceManager/DeviceManagerApp.jsx';
 import { ArchiveManagerApp } from './ArchiveManager/ArchiveManagerApp.jsx';
 import { UsersApp } from './Users/UsersApp.jsx';
 import { PackageManagerApp } from './PackageManager/PackageManagerApp.jsx';
+import { FirewallApp } from './Firewall/FirewallApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -42,7 +43,8 @@ export const APP_COMPONENTS = {
   deviceManager: DeviceManagerApp,
   archiveManager: ArchiveManagerApp,
   usersManager: UsersApp,
-  packageManager: PackageManagerApp
+  packageManager: PackageManagerApp,
+  firewall: FirewallApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

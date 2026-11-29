@@ -28,7 +28,8 @@ import {
   Cpu,
   Archive,
   Users,
-  Boxes
+  Boxes,
+  ShieldCheck
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -50,7 +51,8 @@ const ICON_MAP = {
   Cpu,
   Archive,
   Users,
-  Boxes
+  Boxes,
+  ShieldCheck
 };
 
 export const StartMenu = () => {

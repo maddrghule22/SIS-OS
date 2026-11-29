@@ -363,6 +363,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.read', 'filesystem.write'],
     keywords: ['packages', 'spm', 'apt', 'install', 'dpkg', 'rpm', 'libraries', 'dependencies', 'repo', 'update']
+  },
+  {
+    id: 'firewall',
+    name: 'Firewall',
+    title: 'Virtual Security Firewall & Traffic Filter',
+    icon: 'ShieldCheck',
+    category: 'system',
+    color: '#10b981',
+    desc: 'Stateful packet inspector, UFW security rules, and real-time traffic filtering',
+    singleton: true,
+    defaultWidth: 880,
+    defaultHeight: 580,
+    minWidth: 560,
+    minHeight: 400,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['system.power'],
+    keywords: ['firewall', 'security', 'ufw', 'iptables', 'packet', 'network', 'filter', 'ports', 'traffic']
   }
 ];
 

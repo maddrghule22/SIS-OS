@@ -16,6 +16,7 @@ import { deviceManagerService } from '../../services/deviceManagerService.js';
 import { archiveService } from '../../services/archiveService.js';
 import { userService } from '../../services/userService.js';
 import { packageManagerService } from '../../services/packageManagerService.js';
+import { firewallService } from '../../services/firewallService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -179,6 +180,7 @@ export const TerminalApp = () => {
           '  useradd / userdel  Manage user accounts (requires admin/sudo)',
           '  passwd [user]      Update user account password',
           '  spm / apt          Package manager (install, remove, update, verify)',
+          '  ufw / iptables     Firewall manager (status, enable, allow, deny, test)',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -989,6 +991,142 @@ export const TerminalApp = () => {
           }
         } else {
           addLinesToActiveTab(`spm: unknown action '${sub}'. Type 'spm help' for options.`);
+        }
+        break;
+      }
+
+      case 'ufw':
+      case 'iptables': {
+        const sub = args[0]?.toLowerCase();
+        const subArgs = args.slice(1);
+        if (!sub || sub === 'help') {
+          addLinesToActiveTab([
+            'Uncomplicated Firewall (ufw / iptables)',
+            'Usage:',
+            '  ufw status [verbose]          Show firewall and rule status',
+            '  ufw enable                    Enable firewall packet filtering',
+            '  ufw disable                   Disable firewall (bypass mode)',
+            '  ufw allow <port>[/<proto>]    Add allow rule (e.g. ufw allow 80/tcp)',
+            '  ufw deny <port>[/<proto>]     Add deny rule (e.g. ufw deny 23/tcp)',
+            '  ufw delete <rule_id>          Remove firewall rule by ID',
+            '  ufw default <allow|deny> [dir]Set default policy for in/out',
+            '  ufw profile [name]            Inspect or switch firewall profile',
+            '  ufw test <port> [proto] [dir] Simulate packet and evaluate verdict'
+          ]);
+          break;
+        }
+
+        if (sub === 'status') {
+          const isEnabled = firewallService.isEnabled();
+          const pol = firewallService.getDefaultPolicies();
+          const rules = firewallService.getRules();
+          const verbose = subArgs.includes('verbose');
+          const statusLines = [
+            `Status: ${isEnabled ? 'active' : 'inactive'}`,
+            `Default: ${pol.incoming.toLowerCase()} (incoming), ${pol.outgoing.toLowerCase()} (outgoing)`,
+            `Profile: ${pol.profile}`,
+            ''
+          ];
+
+          if (rules.length === 0) {
+            statusLines.push('No rules installed.');
+          } else {
+            statusLines.push('To                         Action      From');
+            statusLines.push('--                         ------      ----');
+            for (const r of rules) {
+              if (!r.enabled && !verbose) continue;
+              const portStr = `${r.port}/${r.protocol.toLowerCase()}`;
+              const actionStr = `${r.action} ${r.direction}${!r.enabled ? ' (disabled)' : ''}`;
+              statusLines.push(`${portStr.padEnd(26)} ${actionStr.padEnd(11)} ${r.source}`);
+            }
+          }
+          addLinesToActiveTab(statusLines);
+        } else if (sub === 'enable') {
+          firewallService.enable();
+          addLinesToActiveTab('Firewall is active and enabled on system startup');
+        } else if (sub === 'disable') {
+          firewallService.disable();
+          addLinesToActiveTab('Firewall stopped and disabled on system startup');
+        } else if (sub === 'allow' || sub === 'deny') {
+          const target = subArgs[0];
+          if (!target) {
+            addLinesToActiveTab(`ufw ${sub}: target port required (e.g. 80 or 80/tcp)`);
+            break;
+          }
+          let port = target;
+          let proto = 'TCP';
+          if (target.includes('/')) {
+            const parts = target.split('/');
+            port = parts[0];
+            proto = parts[1].toUpperCase();
+          }
+          try {
+            const rule = firewallService.addRule({
+              name: `UFW CLI ${sub.toUpperCase()} ${target}`,
+              direction: 'IN',
+              protocol: proto,
+              port,
+              action: sub.toUpperCase()
+            });
+            addLinesToActiveTab(`Rule added (#${rule.id}): ${rule.name}`);
+          } catch (err) {
+            addLinesToActiveTab(`ufw error: ${err.message}`);
+          }
+        } else if (sub === 'delete') {
+          const id = subArgs[0];
+          if (!id) {
+            addLinesToActiveTab('ufw delete: rule id required');
+            break;
+          }
+          try {
+            firewallService.removeRule(id);
+            addLinesToActiveTab(`Rule ${id} deleted`);
+          } catch (err) {
+            addLinesToActiveTab(`ufw error: ${err.message}`);
+          }
+        } else if (sub === 'default') {
+          const act = subArgs[0]?.toUpperCase();
+          const dir = subArgs[1]?.toLowerCase() || 'incoming';
+          if (!act || (act !== 'ALLOW' && act !== 'DENY')) {
+            addLinesToActiveTab("Usage: ufw default <allow|deny> [incoming|outgoing]");
+            break;
+          }
+          if (dir === 'incoming' || dir === 'in') {
+            firewallService.setDefaultPolicies(act, null);
+            addLinesToActiveTab(`Default incoming policy changed to '${act.toLowerCase()}'`);
+          } else {
+            firewallService.setDefaultPolicies(null, act);
+            addLinesToActiveTab(`Default outgoing policy changed to '${act.toLowerCase()}'`);
+          }
+        } else if (sub === 'profile') {
+          const profName = subArgs[0]?.toLowerCase();
+          if (!profName) {
+            const pol = firewallService.getDefaultPolicies();
+            addLinesToActiveTab(`Active security profile: ${pol.profile}`);
+          } else {
+            try {
+              const p = firewallService.applyProfile(profName);
+              addLinesToActiveTab(`Switched firewall profile to '${p.name}'`);
+            } catch (err) {
+              addLinesToActiveTab(`ufw profile error: ${err.message}`);
+            }
+          }
+        } else if (sub === 'test') {
+          const testPort = subArgs[0] || '80';
+          const testProto = subArgs[1] || 'TCP';
+          const testDir = subArgs[2] || 'IN';
+          const res = firewallService.evaluatePacket({
+            port: testPort,
+            protocol: testProto,
+            direction: testDir
+          });
+          addLinesToActiveTab([
+            `Packet [${testDir.toUpperCase()} ${testProto.toUpperCase()} :${testPort}]:`,
+            `Verdict: ${res.verdict}`,
+            `Reason: ${res.reason}`
+          ]);
+        } else {
+          addLinesToActiveTab(`ufw: unknown command '${sub}'. Type 'ufw help' for usage.`);
         }
         break;
       }
