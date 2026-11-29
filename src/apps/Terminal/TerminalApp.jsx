@@ -17,6 +17,8 @@ import { archiveService } from '../../services/archiveService.js';
 import { userService } from '../../services/userService.js';
 import { packageManagerService } from '../../services/packageManagerService.js';
 import { firewallService } from '../../services/firewallService.js';
+import { containerService } from '../../services/containerService.js';
+import { clipboardService } from '../../services/clipboardService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -181,6 +183,8 @@ export const TerminalApp = () => {
           '  passwd [user]      Update user account password',
           '  spm / apt          Package manager (install, remove, update, verify)',
           '  ufw / iptables     Firewall manager (status, enable, allow, deny, test)',
+          '  docker / podman    Container runtime (ps, images, pull, run, stop, exec)',
+          '  pbcopy / pbpaste   Copy or paste text with OS clipboard history',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -1127,6 +1131,147 @@ export const TerminalApp = () => {
           ]);
         } else {
           addLinesToActiveTab(`ufw: unknown command '${sub}'. Type 'ufw help' for usage.`);
+        }
+        break;
+      }
+
+      case 'docker':
+      case 'podman': {
+        const sub = args[0]?.toLowerCase();
+        const subArgs = args.slice(1);
+        if (!sub || sub === 'help') {
+          addLinesToActiveTab([
+            'SIS Container Runtime (docker / podman)',
+            'Usage:',
+            '  docker ps [-a]                List running or all containers',
+            '  docker images                 List local OCI images',
+            '  docker pull <image>           Pull image from virtual registry',
+            '  docker run [--name n] <img>   Create and start container',
+            '  docker start|stop|rm <id>     Lifecycle control',
+            '  docker logs <id>              Print container stdout logs',
+            '  docker exec <id> <cmd...>     Execute command inside container'
+          ]);
+          break;
+        }
+
+        if (sub === 'ps') {
+          const all = subArgs.includes('-a');
+          const list = containerService.getContainers(all);
+          if (list.length === 0) {
+            addLinesToActiveTab('CONTAINER ID   IMAGE              STATUS    PORTS      NAMES');
+          } else {
+            addLinesToActiveTab([
+              'CONTAINER ID   IMAGE              STATUS    PORTS      NAMES',
+              ...list.map(c => `${c.id.padEnd(14)} ${c.image.padEnd(18)} ${c.status.padEnd(9)} ${(c.ports.join(',') || '-').padEnd(10)} ${c.name}`)
+            ]);
+          }
+        } else if (sub === 'images') {
+          const imgs = containerService.getImages();
+          addLinesToActiveTab([
+            'REPOSITORY     TAG       IMAGE ID        SIZE',
+            ...imgs.map(i => `${i.repository.padEnd(14)} ${i.tag.padEnd(9)} ${i.id.padEnd(15)} ${i.sizeMb}MB`)
+          ]);
+        } else if (sub === 'pull') {
+          const imgRef = subArgs[0];
+          try {
+            const res = containerService.pullImage(imgRef);
+            addLinesToActiveTab(`${res.alreadyPresent ? 'Status: Image is up to date' : 'Status: Downloaded newer image'} for ${res.image.repository}:${res.image.tag}`);
+          } catch (err) {
+            addLinesToActiveTab(`docker pull error: ${err.message}`);
+          }
+        } else if (sub === 'run') {
+          let name = null;
+          let imgIdx = 0;
+          if (subArgs[0] === '--name' && subArgs[1]) {
+            name = subArgs[1];
+            imgIdx = 2;
+          }
+          const img = subArgs[imgIdx];
+          const cmdStr = subArgs.slice(imgIdx + 1).join(' ') || '/bin/sh';
+          if (!img) {
+            addLinesToActiveTab('Usage: docker run [--name <name>] <image> [cmd]');
+            break;
+          }
+          try {
+            const created = containerService.createContainer({ name, image: img, command: cmdStr, autoStart: true });
+            addLinesToActiveTab(`${created.id} (${created.name}) started.`);
+          } catch (err) {
+            addLinesToActiveTab(`docker run error: ${err.message}`);
+          }
+        } else if (sub === 'start' || sub === 'stop' || sub === 'rm') {
+          const target = subArgs[0];
+          if (!target) {
+            addLinesToActiveTab(`docker ${sub}: container id or name required`);
+            break;
+          }
+          try {
+            if (sub === 'start') containerService.startContainer(target);
+            else if (sub === 'stop') containerService.stopContainer(target);
+            else containerService.removeContainer(target);
+            addLinesToActiveTab(target);
+          } catch (err) {
+            addLinesToActiveTab(`docker ${sub} error: ${err.message}`);
+          }
+        } else if (sub === 'logs') {
+          const target = subArgs[0];
+          try {
+            const logs = containerService.getLogs(target);
+            addLinesToActiveTab(logs);
+          } catch (err) {
+            addLinesToActiveTab(`docker logs error: ${err.message}`);
+          }
+        } else if (sub === 'exec') {
+          const target = subArgs[0];
+          const innerCmd = subArgs.slice(1).join(' ');
+          try {
+            const res = containerService.execCommand(target, innerCmd);
+            addLinesToActiveTab(res.stdout);
+          } catch (err) {
+            addLinesToActiveTab(`docker exec error: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab(`docker: '${sub}' is not a docker command. See 'docker help'.`);
+        }
+        break;
+      }
+
+      case 'pbcopy': {
+        const text = args.join(' ');
+        if (!text) {
+          addLinesToActiveTab('Usage: pbcopy <text>');
+          break;
+        }
+        await clipboardService.writeText(text, { sourceApp: 'Terminal' });
+        addLinesToActiveTab('Copied to OS clipboard.');
+        break;
+      }
+
+      case 'pbpaste': {
+        const text = await clipboardService.readText();
+        addLinesToActiveTab(text || '(clipboard empty)');
+        break;
+      }
+
+      case 'clip': {
+        const sub = args[0]?.toLowerCase();
+        if (sub === 'history') {
+          const items = await clipboardService.getHistory();
+          if (items.length === 0) {
+            addLinesToActiveTab('(clipboard history empty)');
+          } else {
+            addLinesToActiveTab(items.slice(0, 10).map((it, i) => `[${i}] (${it.type || 'text'}) ${it.pinned ? '*PIN* ' : ''}${it.text}`));
+          }
+        } else if (sub === 'clear') {
+          await clipboardService.clearHistory(true);
+          addLinesToActiveTab('Cleared unpinned clipboard history.');
+        } else {
+          const text = args.join(' ');
+          if (!text) {
+            addLinesToActiveTab('Usage: clip <text> | clip history | clip clear');
+          } else {
+            await clipboardService.writeText(text, { sourceApp: 'Terminal' });
+            addLinesToActiveTab('Copied to OS clipboard.');
+          }
         }
         break;
       }

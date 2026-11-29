@@ -381,6 +381,42 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['system.power'],
     keywords: ['firewall', 'security', 'ufw', 'iptables', 'packet', 'network', 'filter', 'ports', 'traffic']
+  },
+  {
+    id: 'containerManager',
+    name: 'Containers',
+    title: 'Container & MicroVM Runtime Studio',
+    icon: 'Container',
+    category: 'system',
+    color: '#0ea5e9',
+    desc: 'Manage isolated virtual containers, pull OCI images, inspect logs, and exec into sandboxes',
+    singleton: true,
+    defaultWidth: 900,
+    defaultHeight: 580,
+    minWidth: 560,
+    minHeight: 400,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['process.read', 'process.control'],
+    keywords: ['container', 'docker', 'podman', 'microvm', 'sandbox', 'image', 'oci', 'exec', 'logs']
+  },
+  {
+    id: 'clipboardManager',
+    name: 'Clipboard Hub',
+    title: 'Clipboard History & IPC Data Hub',
+    icon: 'Clipboard',
+    category: 'utilities',
+    color: '#a855f7',
+    desc: 'Browse multi-entry clipboard history, pin snippets, detect code/URLs, and manage IPC data',
+    singleton: true,
+    defaultWidth: 780,
+    defaultHeight: 540,
+    minWidth: 480,
+    minHeight: 360,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['clipboard.access'],
+    keywords: ['clipboard', 'copy', 'paste', 'pbcopy', 'pbpaste', 'history', 'snippets', 'pin', 'ipc']
   }
 ];
 

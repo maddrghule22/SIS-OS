@@ -22,6 +22,8 @@ import { ArchiveManagerApp } from './ArchiveManager/ArchiveManagerApp.jsx';
 import { UsersApp } from './Users/UsersApp.jsx';
 import { PackageManagerApp } from './PackageManager/PackageManagerApp.jsx';
 import { FirewallApp } from './Firewall/FirewallApp.jsx';
+import { ContainerManagerApp } from './ContainerManager/ContainerManagerApp.jsx';
+import { ClipboardManagerApp } from './ClipboardManager/ClipboardManagerApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -44,7 +46,9 @@ export const APP_COMPONENTS = {
   archiveManager: ArchiveManagerApp,
   usersManager: UsersApp,
   packageManager: PackageManagerApp,
-  firewall: FirewallApp
+  firewall: FirewallApp,
+  containerManager: ContainerManagerApp,
+  clipboardManager: ClipboardManagerApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

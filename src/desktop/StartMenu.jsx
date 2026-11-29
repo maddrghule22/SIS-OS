@@ -29,7 +29,9 @@ import {
   Archive,
   Users,
   Boxes,
-  ShieldCheck
+  ShieldCheck,
+  Container,
+  Clipboard
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -52,7 +54,9 @@ const ICON_MAP = {
   Archive,
   Users,
   Boxes,
-  ShieldCheck
+  ShieldCheck,
+  Container,
+  Clipboard
 };
 
 export const StartMenu = () => {
