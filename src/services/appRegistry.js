@@ -345,6 +345,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['system.power'],
     keywords: ['users', 'accounts', 'login', 'sudo', 'root', 'password', 'passwd', 'su', 'rbac', 'whoami', 'groups']
+  },
+  {
+    id: 'packageManager',
+    name: 'Package Manager',
+    title: 'SIS Software Package Manager (SPM)',
+    icon: 'Boxes',
+    category: 'system',
+    color: '#06b6d4',
+    desc: 'Install, update, verify, and manage system libraries, runtimes, and CLI utilities',
+    singleton: true,
+    defaultWidth: 880,
+    defaultHeight: 580,
+    minWidth: 560,
+    minHeight: 400,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write'],
+    keywords: ['packages', 'spm', 'apt', 'install', 'dpkg', 'rpm', 'libraries', 'dependencies', 'repo', 'update']
   }
 ];
 

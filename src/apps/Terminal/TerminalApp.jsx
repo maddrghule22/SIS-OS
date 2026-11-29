@@ -15,6 +15,7 @@ import { shellInterpreterService } from '../../services/shellInterpreterService.
 import { deviceManagerService } from '../../services/deviceManagerService.js';
 import { archiveService } from '../../services/archiveService.js';
 import { userService } from '../../services/userService.js';
+import { packageManagerService } from '../../services/packageManagerService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -177,6 +178,7 @@ export const TerminalApp = () => {
           '  sudo <cmd...>      Execute shell command with root privilege',
           '  useradd / userdel  Manage user accounts (requires admin/sudo)',
           '  passwd [user]      Update user account password',
+          '  spm / apt          Package manager (install, remove, update, verify)',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -878,6 +880,116 @@ export const TerminalApp = () => {
         const subCommand = args.join(' ');
         addLinesToActiveTab(`[sudo: executing '${subCommand}' as root]`);
         await handleCommand(subCommand);
+        break;
+      }
+
+      case 'spm':
+      case 'apt': {
+        const sub = args[0]?.toLowerCase();
+        const subArgs = args.slice(1);
+        if (!sub || sub === 'help') {
+          addLinesToActiveTab([
+            'SIS Package Manager (spm / apt)',
+            'Usage:',
+            '  spm update                Update remote repository index lists',
+            '  spm install <pkg>         Install package and resolve dependencies',
+            '  spm remove <pkg>          Remove installed package and files',
+            '  spm search <query>        Search package database',
+            '  spm list [--installed]    List packages',
+            '  spm info / show <pkg>     Display detailed package metadata',
+            '  spm verify <pkg>          Verify package payload files on disk'
+          ]);
+          break;
+        }
+
+        if (sub === 'update') {
+          addLinesToActiveTab('Hit:1 https://repo.sis-os.internal/main x86_64 InRelease');
+          addLinesToActiveTab('Hit:2 https://repo.sis-os.internal/universe x86_64 InRelease');
+          addLinesToActiveTab('Hit:3 https://repo.sis-os.internal/security x86_64 InRelease');
+          const res = await packageManagerService.updateRepositories();
+          addLinesToActiveTab(`Reading package lists... Done (${res.packageCount} packages available)`);
+        } else if (sub === 'search') {
+          const q = subArgs.join(' ');
+          const results = packageManagerService.search(q);
+          if (results.length === 0) {
+            addLinesToActiveTab(`No packages found matching '${q}'.`);
+          } else {
+            addLinesToActiveTab(results.map(p => 
+              `${p.name}/${p.repo} v${p.version} [${packageManagerService.isInstalled(p.name) ? 'installed' : 'available'}] - ${p.description}`
+            ));
+          }
+        } else if (sub === 'install') {
+          const pkgName = subArgs[0];
+          if (!pkgName) {
+            addLinesToActiveTab('spm install: package name required');
+            break;
+          }
+          try {
+            const res = await packageManagerService.install(pkgName);
+            if (res.alreadyInstalled) {
+              addLinesToActiveTab(`${pkgName} is already the newest version.`);
+            } else {
+              addLinesToActiveTab([
+                `Resolving dependencies for ${pkgName}...`,
+                `The following packages will be installed: ${res.installedChain.join(' ')}`,
+                `Unpacking and writing ${res.installedCount} package(s)...`,
+                `Setting up ${pkgName}... Done.`
+              ]);
+            }
+          } catch (err) {
+            addLinesToActiveTab(`spm error: ${err.message}`);
+          }
+        } else if (sub === 'remove' || sub === 'purge') {
+          const pkgName = subArgs[0];
+          if (!pkgName) {
+            addLinesToActiveTab('spm remove: package name required');
+            break;
+          }
+          try {
+            await packageManagerService.remove(pkgName);
+            addLinesToActiveTab(`Removing ${pkgName}... Done.`);
+          } catch (err) {
+            addLinesToActiveTab(`spm error: ${err.message}`);
+          }
+        } else if (sub === 'list') {
+          const onlyInstalled = subArgs.includes('--installed');
+          const list = onlyInstalled ? packageManagerService.getInstalledPackages() : packageManagerService.search('');
+          addLinesToActiveTab(list.map(p => 
+            `${p.name} v${p.version} [${p.section}] ${packageManagerService.isInstalled(p.name) ? '(installed)' : ''}`
+          ));
+        } else if (sub === 'info' || sub === 'show') {
+          const pkgName = subArgs[0];
+          const info = packageManagerService.getPackage(pkgName);
+          if (!info) {
+            addLinesToActiveTab(`spm: package '${pkgName}' not found`);
+          } else {
+            addLinesToActiveTab([
+              `Package: ${info.name}`,
+              `Version: ${info.version}`,
+              `Section: ${info.section}`,
+              `Repository: ${info.repo}`,
+              `Architecture: ${info.architecture}`,
+              `Size: ${info.size} B`,
+              `Dependencies: ${info.dependencies.join(', ') || 'none'}`,
+              `Status: ${packageManagerService.isInstalled(info.name) ? 'installed' : 'available'}`,
+              `Description: ${info.description}`
+            ]);
+          }
+        } else if (sub === 'verify') {
+          const pkgName = subArgs[0];
+          try {
+            const v = await packageManagerService.verify(pkgName);
+            if (v.verified) {
+              addLinesToActiveTab(`Integrity check: ${pkgName} is intact (${v.totalFiles} files verified).`);
+            } else {
+              addLinesToActiveTab(`Integrity warning: ${pkgName} missing files: ${v.missingFiles.join(', ')}`);
+            }
+          } catch (err) {
+            addLinesToActiveTab(`spm verify error: ${err.message}`);
+          }
+        } else {
+          addLinesToActiveTab(`spm: unknown action '${sub}'. Type 'spm help' for options.`);
+        }
         break;
       }
 

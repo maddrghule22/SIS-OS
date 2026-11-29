@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-63%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-68%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (63 unit tests across all 13 OS stages, subsystems, services and registries):
+Executes the full automated test suite (68 unit tests across all 14 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```
@@ -117,6 +117,7 @@ npm test
 | **Device Manager** | Hardware & Peripheral Controller | Inspect PCIe, USB, UART and ACPI virtual hardware, hot-plug flash drives, and configure power plans. |
 | **Archive Manager** | Virtual Archive & Compression Studio | Inspect, pack, test integrity, and extract virtual archives (.sfs, .tar, .zip) with CRC32 checksum verification. |
 | **User Accounts** | Multi-User & RBAC Subsystem | Manage virtual accounts, credentials, group memberships, fast user switching, and sudoers privileges. |
+| **Package Manager** | Software Repository & Package Subsystem | Query repositories, install packages and libraries with recursive dependency resolution, remove packages, and verify file integrity. |
 | **Media Player** | Audio Player & Synth | Web Audio API visualizer with playback controls. |
 | **Network Inspector** | Interface Diagnostics | Real adapter discovery, IPv4/MAC address tables, ping latency diagnostics. |
 | **Canvas Paint** | Drawing & Graphics Tool | Freehand sketching canvas with brush controls and image exporter. |

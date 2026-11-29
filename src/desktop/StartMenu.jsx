@@ -27,7 +27,8 @@ import {
   FileText,
   Cpu,
   Archive,
-  Users
+  Users,
+  Boxes
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -48,7 +49,8 @@ const ICON_MAP = {
   FileText,
   Cpu,
   Archive,
-  Users
+  Users,
+  Boxes
 };
 
 export const StartMenu = () => {

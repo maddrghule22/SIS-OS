@@ -20,6 +20,7 @@ import { LogViewerApp } from './LogViewer/LogViewerApp.jsx';
 import { DeviceManagerApp } from './DeviceManager/DeviceManagerApp.jsx';
 import { ArchiveManagerApp } from './ArchiveManager/ArchiveManagerApp.jsx';
 import { UsersApp } from './Users/UsersApp.jsx';
+import { PackageManagerApp } from './PackageManager/PackageManagerApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -40,7 +41,8 @@ export const APP_COMPONENTS = {
   logViewer: LogViewerApp,
   deviceManager: DeviceManagerApp,
   archiveManager: ArchiveManagerApp,
-  usersManager: UsersApp
+  usersManager: UsersApp,
+  packageManager: PackageManagerApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
