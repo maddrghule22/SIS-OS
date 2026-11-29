@@ -327,6 +327,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.read', 'filesystem.write'],
     keywords: ['archive', 'zip', 'tar', 'unzip', 'compress', 'extract', 'backup', 'checksum', 'sfs']
+  },
+  {
+    id: 'usersManager',
+    name: 'User Accounts',
+    title: 'User Accounts & Security (RBAC)',
+    icon: 'Users',
+    category: 'system',
+    color: '#818cf8',
+    desc: 'Manage virtual user accounts, credentials, groups, and privilege elevation (sudoers)',
+    singleton: true,
+    defaultWidth: 860,
+    defaultHeight: 560,
+    minWidth: 540,
+    minHeight: 380,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['system.power'],
+    keywords: ['users', 'accounts', 'login', 'sudo', 'root', 'password', 'passwd', 'su', 'rbac', 'whoami', 'groups']
   }
 ];
 

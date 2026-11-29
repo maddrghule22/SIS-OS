@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useDesktop } from './desktopStore.jsx';
 import { appRegistry } from '../services/appRegistry.js';
 import { notificationService } from '../services/notificationService.js';
+import { userService } from '../services/userService.js';
 import { useSystemDialog } from '../components/system/DialogContext.jsx';
 import {
   Search,
@@ -25,7 +26,8 @@ import {
   Gauge,
   FileText,
   Cpu,
-  Archive
+  Archive,
+  Users
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -45,7 +47,8 @@ const ICON_MAP = {
   Gauge,
   FileText,
   Cpu,
-  Archive
+  Archive,
+  Users
 };
 
 export const StartMenu = () => {
@@ -270,7 +273,21 @@ export const StartMenu = () => {
           padding: '0 16px'
         }}
       >
-        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>SIS OS v2.0</span>
+        <div
+          onClick={() => {
+            openWindow('usersManager');
+            setIsStartOpen(false);
+          }}
+          style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+          title="Manage User Accounts"
+        >
+          <div style={{ width: '22px', height: '22px', borderRadius: '50%', background: 'rgba(0, 242, 254, 0.15)', border: '1px solid var(--accent-color)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <Users size={12} color="var(--accent-color)" />
+          </div>
+          <span style={{ fontSize: '12px', fontWeight: 500, color: '#f1f5f9' }}>
+            {userService.getCurrentUser()?.displayName || userService.getCurrentUser()?.username || 'SIS User'}
+          </span>
+        </div>
         
         <div style={{ display: 'flex', gap: '8px' }}>
           <button

@@ -14,6 +14,7 @@ import { environmentService } from '../../services/environmentService.js';
 import { shellInterpreterService } from '../../services/shellInterpreterService.js';
 import { deviceManagerService } from '../../services/deviceManagerService.js';
 import { archiveService } from '../../services/archiveService.js';
+import { userService } from '../../services/userService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -38,6 +39,7 @@ export const TerminalApp = () => {
   ]);
   const [activeTabId, setActiveTabId] = useState('tab_1');
   const [inputVal, setInputVal] = useState('');
+  const [currentUser, setCurrentUser] = useState(() => userService.getCurrentUser());
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -49,6 +51,11 @@ export const TerminalApp = () => {
       setTabs(prev => prev.map((t, idx) => idx === 0 ? { ...t, cwd: home } : t));
     }
     loadHome();
+
+    const unsub = userService.subscribe((_, active) => {
+      setCurrentUser(active);
+    });
+    return unsub;
   }, []);
 
   useEffect(() => {
@@ -67,12 +74,13 @@ export const TerminalApp = () => {
 
   const handleCommand = async (rawCmd) => {
     const rawTrimmed = rawCmd.trim();
+    const uname = currentUser?.username || 'user';
     if (!rawTrimmed) {
-      setTabs(prev => prev.map(t => t.id === activeTabId ? { ...t, lines: [...t.lines, `user@SIS-OS:${activeTab.cwd}$ `] } : t));
+      setTabs(prev => prev.map(t => t.id === activeTabId ? { ...t, lines: [...t.lines, `${uname}@SIS-OS:${activeTab.cwd}$ `] } : t));
       return;
     }
 
-    const promptLine = `user@SIS-OS:${activeTab.cwd}$ ${rawTrimmed}`;
+    const promptLine = `${uname}@SIS-OS:${activeTab.cwd}$ ${rawTrimmed}`;
     // Save to history
     setTabs(prev => prev.map(t => {
       if (t.id !== activeTabId) return t;
@@ -164,7 +172,11 @@ export const TerminalApp = () => {
           '  > / >> <file>      Redirect command output to file',
           '  neofetch / sysinfo Display system specifications banner',
           '  echo <text>        Echo text output',
-          '  whoami             Print current user',
+          '  whoami / id        Print active user, UID, GID, and groups',
+          '  su [username]      Switch virtual user account session',
+          '  sudo <cmd...>      Execute shell command with root privilege',
+          '  useradd / userdel  Manage user accounts (requires admin/sudo)',
+          '  passwd [user]      Update user account password',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -173,9 +185,21 @@ export const TerminalApp = () => {
         addLinesToActiveTab(activeTab.cwd);
         break;
 
-      case 'whoami':
-        addLinesToActiveTab('administrator@sis-workstation (root/uid:0)');
+      case 'whoami': {
+        const cur = userService.getCurrentUser();
+        addLinesToActiveTab(cur ? cur.username : 'user');
         break;
+      }
+
+      case 'id': {
+        const cur = userService.getCurrentUser();
+        if (cur) {
+          addLinesToActiveTab(`uid=${cur.uid}(${cur.username}) gid=${cur.gid}(${cur.username}) groups=${cur.groups.join(',')}`);
+        } else {
+          addLinesToActiveTab('uid=1000(user) gid=1000(user) groups=users,wheel,sudo');
+        }
+        break;
+      }
 
       case 'uptime': {
         const info = await systemService.getSystemInfo();
@@ -764,6 +788,99 @@ export const TerminalApp = () => {
         break;
       }
 
+      case 'useradd': {
+        if (args.length === 0) {
+          addLinesToActiveTab('Usage: useradd <username> [-d <displayName>] [-a (admin)]');
+          break;
+        }
+        const cur = userService.getCurrentUser();
+        if (cur.username !== 'root' && !userService.canSudo()) {
+          addLinesToActiveTab('useradd: Permission denied. Root or sudo rights required.');
+          break;
+        }
+        const username = args[0];
+        let displayName = username;
+        const dIdx = args.indexOf('-d');
+        if (dIdx !== -1 && args[dIdx + 1]) {
+          displayName = args[dIdx + 1];
+        }
+        const isAdmin = args.includes('-a');
+        try {
+          const newUser = await userService.createUser({
+            username,
+            displayName,
+            role: isAdmin ? 'admin' : 'standard'
+          });
+          addLinesToActiveTab(`User account '${newUser.username}' (UID: ${newUser.uid}) created successfully.`);
+        } catch (err) {
+          addLinesToActiveTab(`useradd: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'userdel': {
+        if (args.length === 0) {
+          addLinesToActiveTab('Usage: userdel <username>');
+          break;
+        }
+        const cur = userService.getCurrentUser();
+        if (cur.username !== 'root' && !userService.canSudo()) {
+          addLinesToActiveTab('userdel: Permission denied. Root or sudo rights required.');
+          break;
+        }
+        try {
+          userService.deleteUser(args[0]);
+          addLinesToActiveTab(`User account '${args[0]}' removed.`);
+        } catch (err) {
+          addLinesToActiveTab(`userdel: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'passwd': {
+        if (args.length === 0) {
+          addLinesToActiveTab('Usage: passwd [username] <newPassword>');
+          break;
+        }
+        const targetUser = args.length === 1 ? userService.getCurrentUser().username : args[0];
+        const newPass = args.length === 1 ? args[0] : args[1];
+        try {
+          userService.setPassword(targetUser, newPass);
+          addLinesToActiveTab(`Password updated successfully for '${targetUser}'.`);
+        } catch (err) {
+          addLinesToActiveTab(`passwd: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'su': {
+        const target = args[0] || 'root';
+        const pass = args[1] || null;
+        try {
+          const user = await userService.switchUser(target, pass);
+          addLinesToActiveTab(`Switched session to user '${user.username}' (${user.role}).`);
+        } catch (err) {
+          addLinesToActiveTab(`su: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'sudo': {
+        if (args.length === 0) {
+          addLinesToActiveTab('Usage: sudo <command...>');
+          break;
+        }
+        const cur = userService.getCurrentUser();
+        if (!userService.canSudo()) {
+          addLinesToActiveTab(`sis-shell: ${cur.username} is not in the sudoers file. This incident will be reported.`);
+          break;
+        }
+        const subCommand = args.join(' ');
+        addLinesToActiveTab(`[sudo: executing '${subCommand}' as root]`);
+        await handleCommand(subCommand);
+        break;
+      }
+
       default:
         addLinesToActiveTab(`sis-shell: command not found: ${root}. Type "help" for available commands.`);
     }
@@ -827,7 +944,7 @@ export const TerminalApp = () => {
       setTabs(prev => prev.map(t => t.id === activeTabId ? { ...t, lines: [] } : t));
     } else if (e.ctrlKey && e.key.toLowerCase() === 'c') {
       e.preventDefault();
-      addLinesToActiveTab(`user@SIS-OS:${activeTab.cwd}$ ^C`);
+      addLinesToActiveTab(`${currentUser?.username || 'user'}@SIS-OS:${activeTab.cwd}$ ^C`);
       setInputVal('');
     }
   };
@@ -949,7 +1066,7 @@ export const TerminalApp = () => {
         {/* Input Prompt Row */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
           <span style={{ color: 'var(--accent-color)', fontWeight: 'bold' }}>
-            user@SIS-OS:{activeTab?.cwd}$
+            {currentUser?.username || 'user'}@SIS-OS:{activeTab?.cwd}$
           </span>
           <input
             ref={inputRef}

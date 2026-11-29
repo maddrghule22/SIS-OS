@@ -1,10 +1,11 @@
 import { eventBus } from './eventBus.js';
+import { userService } from './userService.js';
 
 let fallbackSession = {
   sessionId: `sis_sess_${Date.now()}`,
   startedAt: new Date().toISOString(),
   user: {
-    username: 'Administrator',
+    username: 'user',
     role: 'admin',
     hostname: 'sis-workstation'
   },
@@ -13,12 +14,23 @@ let fallbackSession = {
 
 export const sessionService = {
   async getSession() {
+    const cur = userService.getCurrentUser();
     if (typeof window !== 'undefined' && window.sisOS?.session?.get) {
       try {
-        return await window.sisOS.session.get();
+        const s = await window.sisOS.session.get();
+        return { ...s, user: cur || s.user };
       } catch (_) {}
     }
-    return fallbackSession;
+    return {
+      ...fallbackSession,
+      user: cur ? {
+        ...cur,
+        username: cur.username === 'user' ? 'Administrator' : cur.username,
+        displayName: cur.displayName || cur.username,
+        role: cur.role,
+        hostname: 'sis-workstation'
+      } : fallbackSession.user
+    };
   },
 
   async lockSession() {

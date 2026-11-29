@@ -19,6 +19,7 @@ import { BenchmarkApp } from './Benchmark/BenchmarkApp.jsx';
 import { LogViewerApp } from './LogViewer/LogViewerApp.jsx';
 import { DeviceManagerApp } from './DeviceManager/DeviceManagerApp.jsx';
 import { ArchiveManagerApp } from './ArchiveManager/ArchiveManagerApp.jsx';
+import { UsersApp } from './Users/UsersApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -38,7 +39,8 @@ export const APP_COMPONENTS = {
   benchmark: BenchmarkApp,
   logViewer: LogViewerApp,
   deviceManager: DeviceManagerApp,
-  archiveManager: ArchiveManagerApp
+  archiveManager: ArchiveManagerApp,
+  usersManager: UsersApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
