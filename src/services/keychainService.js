@@ -19,11 +19,27 @@ class KeychainService {
   }
 
   obfuscate(plain) {
-    return Buffer.from(String(plain), 'utf8').toString('base64');
+    const str = String(plain);
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(str, 'utf8').toString('base64');
+    }
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin);
   }
 
   deobfuscate(encoded) {
-    return Buffer.from(String(encoded), 'base64').toString('utf8');
+    const str = String(encoded);
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(str, 'base64').toString('utf8');
+    }
+    const bin = atob(str);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
   }
 
   mask(plain) {
