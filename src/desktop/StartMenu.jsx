@@ -31,7 +31,12 @@ import {
   Boxes,
   ShieldCheck,
   Container,
-  Clipboard
+  Clipboard,
+  Server,
+  KeyRound,
+  Workflow,
+  BadgeCheck,
+  Stethoscope
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -56,7 +61,12 @@ const ICON_MAP = {
   Boxes,
   ShieldCheck,
   Container,
-  Clipboard
+  Clipboard,
+  Server,
+  KeyRound,
+  Workflow,
+  BadgeCheck,
+  Stethoscope
 };
 
 export const StartMenu = () => {

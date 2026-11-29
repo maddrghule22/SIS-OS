@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-80%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-90%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (80 unit tests across all 17 OS stages, subsystems, services and registries):
+Executes the full automated test suite (90 unit tests across all 22 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```
@@ -121,6 +121,11 @@ npm test
 | **Firewall** | Network Security & Packet Filtering | Stateful packet inspection, UFW rule chains, security profiles (Desktop, Strict, Server, Permissive), and live packet simulator. |
 | **Containers** | Container & MicroVM Runtime Studio | Pull OCI images, launch isolated containers, inspect live logs, and exec commands in namespaces (docker/podman). |
 | **Clipboard Hub** | Clipboard History & IPC Data Hub | Multi-entry clipboard ring buffer, type detection, snippet pinning, search filtering, and pbcopy/pbpaste CLI integration. |
+| **Services** | Systemd Daemon Controller | Start, stop, restart, enable/disable background units and inspect journal output (systemctl). |
+| **Keychain Vault** | Secrets & Credentials Manager | PIN-locked secrets vault for API tokens and SSH keys with masked previews (ault). |
+| **Automation** | Workflow & Task Studio | Multi-step automation pipelines across power, firewall, systemd, and snapshots (workflow). |
+| **Certificates** | Virtual CA & TLS Trust Store | Issue, verify, and revoke X.509-style TLS certificates under SIS-OS Root CA (openssl). |
+| **Diagnostics Hub** | Telemetry & Support Bundles | Cross-subsystem readiness scoring and diagnostic JSON bundle export (sysdiag). |
 | **Media Player** | Audio Player & Synth | Web Audio API visualizer with playback controls. |
 | **Network Inspector** | Interface Diagnostics | Real adapter discovery, IPv4/MAC address tables, ping latency diagnostics. |
 | **Canvas Paint** | Drawing & Graphics Tool | Freehand sketching canvas with brush controls and image exporter. |

@@ -24,6 +24,11 @@ import { PackageManagerApp } from './PackageManager/PackageManagerApp.jsx';
 import { FirewallApp } from './Firewall/FirewallApp.jsx';
 import { ContainerManagerApp } from './ContainerManager/ContainerManagerApp.jsx';
 import { ClipboardManagerApp } from './ClipboardManager/ClipboardManagerApp.jsx';
+import { ServiceManagerApp } from './ServiceManager/ServiceManagerApp.jsx';
+import { KeychainApp } from './Keychain/KeychainApp.jsx';
+import { AutomationStudioApp } from './AutomationStudio/AutomationStudioApp.jsx';
+import { CertManagerApp } from './CertManager/CertManagerApp.jsx';
+import { DiagnosticsHubApp } from './DiagnosticsHub/DiagnosticsHubApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -48,7 +53,12 @@ export const APP_COMPONENTS = {
   packageManager: PackageManagerApp,
   firewall: FirewallApp,
   containerManager: ContainerManagerApp,
-  clipboardManager: ClipboardManagerApp
+  clipboardManager: ClipboardManagerApp,
+  serviceManager: ServiceManagerApp,
+  keychain: KeychainApp,
+  automationStudio: AutomationStudioApp,
+  certManager: CertManagerApp,
+  diagnosticsHub: DiagnosticsHubApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

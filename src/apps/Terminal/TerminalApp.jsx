@@ -19,6 +19,11 @@ import { packageManagerService } from '../../services/packageManagerService.js';
 import { firewallService } from '../../services/firewallService.js';
 import { containerService } from '../../services/containerService.js';
 import { clipboardService } from '../../services/clipboardService.js';
+import { systemdService } from '../../services/systemdService.js';
+import { keychainService } from '../../services/keychainService.js';
+import { workflowService } from '../../services/workflowService.js';
+import { certService } from '../../services/certService.js';
+import { telemetryService } from '../../services/telemetryService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -185,6 +190,11 @@ export const TerminalApp = () => {
           '  ufw / iptables     Firewall manager (status, enable, allow, deny, test)',
           '  docker / podman    Container runtime (ps, images, pull, run, stop, exec)',
           '  pbcopy / pbpaste   Copy or paste text with OS clipboard history',
+          '  systemctl          Manage systemd units (list, start, stop, status)',
+          '  vault              Keychain secrets manager (list, get, set, lock, unlock)',
+          '  workflow           Run or list OS automation workflows',
+          '  openssl            CA & TLS certificates (list, issue, verify, revoke)',
+          '  sysdiag            Aggregate health telemetry and export diagnostics',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -1272,6 +1282,145 @@ export const TerminalApp = () => {
             await clipboardService.writeText(text, { sourceApp: 'Terminal' });
             addLinesToActiveTab('Copied to OS clipboard.');
           }
+        }
+        break;
+      }
+
+      case 'systemctl': {
+        const sub = args[0]?.toLowerCase() || 'list';
+        const unit = args[1];
+        try {
+          if (sub === 'list' || sub === 'list-units') {
+            const units = systemdService.listUnits();
+            addLinesToActiveTab([
+              'UNIT                       ACTIVE    SUB       BOOT',
+              ...units.map(u => `${u.unit.padEnd(26)} ${u.activeState.padEnd(9)} ${u.subState.padEnd(9)} ${u.enabled ? 'enabled' : 'disabled'}`)
+            ]);
+          } else if (sub === 'status') {
+            const u = systemdService.getUnit(unit);
+            if (!u) addLinesToActiveTab(`Unit ${unit} could not be found.`);
+            else addLinesToActiveTab([
+              `● ${u.unit} - ${u.description}`,
+              `   Active: ${u.activeState} (${u.subState}) | PID: ${u.pid || 'none'} | Memory: ${u.memoryMb} MB`,
+              ...u.logs.slice(-3)
+            ]);
+          } else if (sub === 'start') {
+            const u = systemdService.startUnit(unit);
+            addLinesToActiveTab(`Started ${u.unit} (PID ${u.pid}).`);
+          } else if (sub === 'stop') {
+            const u = systemdService.stopUnit(unit);
+            addLinesToActiveTab(`Stopped ${u.unit}.`);
+          } else if (sub === 'restart') {
+            const u = systemdService.restartUnit(unit);
+            addLinesToActiveTab(`Restarted ${u.unit} (PID ${u.pid}).`);
+          } else if (sub === 'enable') {
+            systemdService.enableUnit(unit);
+            addLinesToActiveTab(`Enabled ${unit} on boot.`);
+          } else if (sub === 'disable') {
+            systemdService.disableUnit(unit);
+            addLinesToActiveTab(`Disabled ${unit} on boot.`);
+          } else {
+            addLinesToActiveTab('Usage: systemctl <list|status|start|stop|restart|enable|disable> [unit]');
+          }
+        } catch (err) {
+          addLinesToActiveTab(`systemctl error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'vault': {
+        const sub = args[0]?.toLowerCase() || 'list';
+        try {
+          if (sub === 'list') {
+            const list = keychainService.listSecrets();
+            addLinesToActiveTab(list.map(s => `${s.key.padEnd(20)} [${s.category}] ${s.maskedValue}`));
+          } else if (sub === 'get') {
+            const sec = keychainService.getSecret(args[1]);
+            addLinesToActiveTab(sec ? `${sec.key}=${sec.value}` : `Secret '${args[1]}' not found.`);
+          } else if (sub === 'set') {
+            keychainService.setSecret(args[1], args[2], args[3] || 'CLI');
+            addLinesToActiveTab(`Stored secret '${args[1]}'.`);
+          } else if (sub === 'rm') {
+            keychainService.deleteSecret(args[1]);
+            addLinesToActiveTab(`Deleted secret '${args[1]}'.`);
+          } else if (sub === 'lock') {
+            keychainService.lock();
+            addLinesToActiveTab('Keychain vault locked.');
+          } else if (sub === 'unlock') {
+            keychainService.unlock(args[1]);
+            addLinesToActiveTab('Keychain vault unlocked.');
+          } else {
+            addLinesToActiveTab('Usage: vault <list|get|set|rm|lock|unlock> ...');
+          }
+        } catch (err) {
+          addLinesToActiveTab(`vault error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'workflow': {
+        const sub = args[0]?.toLowerCase() || 'list';
+        try {
+          if (sub === 'list') {
+            const wfs = workflowService.getWorkflows();
+            addLinesToActiveTab(wfs.map(w => `${w.id.padEnd(16)} [${w.enabled ? 'ON ' : 'OFF'}] ${w.name} (${w.steps.length} steps)`));
+          } else if (sub === 'run') {
+            const res = await workflowService.runWorkflow(args[1]);
+            addLinesToActiveTab([
+              `Executed '${res.workflowName}' (${res.status}):`,
+              ...res.stepResults.map(r => `  ✓ ${r.outcome}`)
+            ]);
+          } else {
+            addLinesToActiveTab('Usage: workflow <list|run <id>>');
+          }
+        } catch (err) {
+          addLinesToActiveTab(`workflow error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'openssl': {
+        const sub = args[0]?.toLowerCase() || 'list';
+        try {
+          if (sub === 'ca') {
+            const ca = certService.getRootCA();
+            addLinesToActiveTab(`Root CA: ${ca.commonName} | Serial: ${ca.serial} | Alg: ${ca.algorithm}`);
+          } else if (sub === 'list') {
+            const certs = certService.listCertificates();
+            addLinesToActiveTab(certs.map(c => `${c.id}  ${c.commonName.padEnd(24)} ${c.revoked ? 'REVOKED' : 'VALID  '}  ${c.fingerprint}`));
+          } else if (sub === 'issue') {
+            const c = certService.issueCertificate({ commonName: args[1] });
+            addLinesToActiveTab(`Issued certificate ${c.id} for ${c.commonName} (${c.fingerprint})`);
+          } else if (sub === 'verify') {
+            const v = certService.verifyCertificate(args[1]);
+            addLinesToActiveTab(`${v.valid ? 'OK' : 'FAIL'}: ${v.reason}`);
+          } else if (sub === 'revoke') {
+            const c = certService.revokeCertificate(args[1]);
+            addLinesToActiveTab(`Revoked certificate ${c.commonName} (${c.serial})`);
+          } else {
+            addLinesToActiveTab('Usage: openssl <ca|list|issue <cn>|verify <cn|id>|revoke <cn|id>>');
+          }
+        } catch (err) {
+          addLinesToActiveTab(`openssl error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'sysdiag': {
+        const sub = args[0]?.toLowerCase() || 'report';
+        if (sub === 'export') {
+          const res = await telemetryService.exportDiagnosticBundle();
+          addLinesToActiveTab(`Exported diagnostic bundle to ${res.filePath} (Score: ${res.snapshot.readinessScore}/100)`);
+        } else {
+          const snap = telemetryService.collectSnapshot();
+          addLinesToActiveTab([
+            `SIS OS Telemetry Report (Readiness Score: ${snap.readinessScore}/100)`,
+            `  systemd:      ${snap.subsystems.systemd.activeUnits}/${snap.subsystems.systemd.totalUnits} units active`,
+            `  firewall:     ${snap.subsystems.firewall.enabled ? 'ACTIVE' : 'DISABLED'} (${snap.subsystems.firewall.profile})`,
+            `  containers:   ${snap.subsystems.containers.running}/${snap.subsystems.containers.total} running`,
+            `  packages:     ${snap.subsystems.packages.installedCount} installed`,
+            `  certificates: ${snap.subsystems.certificates.valid}/${snap.subsystems.certificates.total} valid`
+          ]);
         }
         break;
       }
