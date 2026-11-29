@@ -507,6 +507,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.write'],
     keywords: ['diagnostics', 'telemetry', 'health', 'sysdiag', 'export', 'bundle', 'score']
+  },
+  {
+    id: 'doom',
+    name: 'DOOM',
+    title: 'DOOM — SIS-OS E1M1 Raycaster',
+    icon: 'Gamepad2',
+    category: 'games',
+    color: '#ef4444',
+    desc: 'Classic 3D raycasting first-person shooter running natively inside SIS OS',
+    singleton: true,
+    defaultWidth: 760,
+    defaultHeight: 520,
+    minWidth: 520,
+    minHeight: 380,
+    pinnedByDefault: true,
+    enabled: true,
+    permissions: [],
+    keywords: ['doom', 'game', 'fps', 'shooter', '3d', 'raycaster', 'arcade']
   }
 ];
 

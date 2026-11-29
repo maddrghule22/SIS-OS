@@ -29,6 +29,7 @@ import { KeychainApp } from './Keychain/KeychainApp.jsx';
 import { AutomationStudioApp } from './AutomationStudio/AutomationStudioApp.jsx';
 import { CertManagerApp } from './CertManager/CertManagerApp.jsx';
 import { DiagnosticsHubApp } from './DiagnosticsHub/DiagnosticsHubApp.jsx';
+import { DoomApp } from './Doom/DoomApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -58,7 +59,8 @@ export const APP_COMPONENTS = {
   keychain: KeychainApp,
   automationStudio: AutomationStudioApp,
   certManager: CertManagerApp,
-  diagnosticsHub: DiagnosticsHubApp
+  diagnosticsHub: DiagnosticsHubApp,
+  doom: DoomApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;
