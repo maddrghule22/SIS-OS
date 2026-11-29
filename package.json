@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
+    "js-dos": "^8.5.4",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
