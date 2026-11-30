@@ -32,6 +32,7 @@ import { DiagnosticsHubApp } from './DiagnosticsHub/DiagnosticsHubApp.jsx';
 import { DoomApp } from './Doom/DoomApp.jsx';
 import { AntivirusApp } from './Antivirus/AntivirusApp.jsx';
 import { AgiApp } from './AGI/AgiApp.jsx';
+import { MarkdownNotesApp, HexViewerApp, CodePlaygroundApp } from './StoreApps/StoreExtraApps.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -64,7 +65,10 @@ export const APP_COMPONENTS = {
   diagnosticsHub: DiagnosticsHubApp,
   doom: DoomApp,
   antivirus: AntivirusApp,
-  agiCore: AgiApp
+  agiCore: AgiApp,
+  markdownNotes: MarkdownNotesApp,
+  hexViewer: HexViewerApp,
+  codePlayground: CodePlaygroundApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

@@ -173,6 +173,12 @@ export const Desktop = () => {
                 e.stopPropagation();
                 openWindow(icon.target);
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.stopPropagation();
+                  openWindow(icon.target);
+                }
+              }}
               tabIndex={0}
               role="button"
               aria-label={icon.name}

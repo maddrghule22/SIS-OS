@@ -19,7 +19,22 @@ import {
   Gamepad2,
   Layers,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  ShoppingBag,
+  HardDrive,
+  Gauge,
+  FileText,
+  Cpu,
+  Archive,
+  Users,
+  Boxes,
+  Container,
+  Clipboard,
+  Server,
+  KeyRound,
+  Workflow,
+  BadgeCheck,
+  Stethoscope
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -35,7 +50,22 @@ const ICON_MAP = {
   Wifi,
   Gamepad2,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  ShoppingBag,
+  HardDrive,
+  Gauge,
+  FileText,
+  Cpu,
+  Archive,
+  Users,
+  Boxes,
+  Container,
+  Clipboard,
+  Server,
+  KeyRound,
+  Workflow,
+  BadgeCheck,
+  Stethoscope
 };
 
 export const Taskbar = () => {
