@@ -9,7 +9,8 @@ import {
   BatteryCharging,
   SlidersHorizontal,
   Bell,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from 'lucide-react';
 
 export const MacMenuBar = () => {
@@ -80,6 +81,17 @@ export const MacMenuBar = () => {
 
       {/* Right: Status Icons + Spotlight + Control Center + Clock */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <button
+          className="mac-menubar-btn"
+          onClick={() => openWindow('agiCore')}
+          title="Summon SIS AGI Core"
+          aria-label="SIS AGI Core"
+          style={{ gap: '4px', background: 'rgba(168,85,247,0.2)', border: '1px solid rgba(168,85,247,0.35)', padding: '2px 8px', borderRadius: '10px' }}
+        >
+          <Sparkles size={13} color="#d8b4fe" />
+          <span style={{ fontSize: '11px', fontWeight: 600, color: '#e9d5ff' }}>AGI</span>
+        </button>
+
         <button
           className="mac-menubar-btn"
           onClick={() => openWindow('antivirus')}

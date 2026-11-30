@@ -31,6 +31,7 @@ import { CertManagerApp } from './CertManager/CertManagerApp.jsx';
 import { DiagnosticsHubApp } from './DiagnosticsHub/DiagnosticsHubApp.jsx';
 import { DoomApp } from './Doom/DoomApp.jsx';
 import { AntivirusApp } from './Antivirus/AntivirusApp.jsx';
+import { AgiApp } from './AGI/AgiApp.jsx';
 
 export const APP_COMPONENTS = {
   fileManager: FileManagerApp,
@@ -62,7 +63,8 @@ export const APP_COMPONENTS = {
   certManager: CertManagerApp,
   diagnosticsHub: DiagnosticsHubApp,
   doom: DoomApp,
-  antivirus: AntivirusApp
+  antivirus: AntivirusApp,
+  agiCore: AgiApp
 };
 
 export const getAppComponent = (id) => APP_COMPONENTS[id] || null;

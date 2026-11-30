@@ -36,7 +36,8 @@ import {
   KeyRound,
   Workflow,
   BadgeCheck,
-  Stethoscope
+  Stethoscope,
+  Sparkles
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -66,7 +67,8 @@ const ICON_MAP = {
   KeyRound,
   Workflow,
   BadgeCheck,
-  Stethoscope
+  Stethoscope,
+  Sparkles
 };
 
 export const StartMenu = () => {

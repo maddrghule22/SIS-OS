@@ -18,7 +18,8 @@ import {
   Wifi,
   Gamepad2,
   Layers,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -33,7 +34,8 @@ const ICON_MAP = {
   Music,
   Wifi,
   Gamepad2,
-  ShieldCheck
+  ShieldCheck,
+  Sparkles
 };
 
 export const Taskbar = () => {
@@ -53,6 +55,7 @@ export const Taskbar = () => {
 
   const pinnedDockApps = [
     { id: 'fileManager', title: 'Finder / Files', icon: Folder, bg: 'linear-gradient(135deg, #38bdf8, #0284c7)' },
+    { id: 'agiCore', title: 'SIS AGI Core', icon: Sparkles, bg: 'linear-gradient(135deg, #a855f7, #6366f1)' },
     { id: 'terminal', title: 'Terminal', icon: Terminal, bg: 'linear-gradient(135deg, #1e293b, #0f172a)' },
     { id: 'antivirus', title: 'SIS Defender', icon: ShieldCheck, bg: 'linear-gradient(135deg, #28c840, #15803d)' },
     { id: 'doom', title: 'DOOM (1993)', icon: Gamepad2, bg: 'linear-gradient(135deg, #ef4444, #991b1b)' },

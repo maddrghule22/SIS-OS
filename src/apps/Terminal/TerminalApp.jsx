@@ -25,6 +25,7 @@ import { workflowService } from '../../services/workflowService.js';
 import { certService } from '../../services/certService.js';
 import { telemetryService } from '../../services/telemetryService.js';
 import { antivirusService } from '../../services/antivirusService.js';
+import { agiService } from '../../services/agiService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -197,6 +198,7 @@ export const TerminalApp = () => {
           '  openssl            CA & TLS certificates (list, issue, verify, revoke)',
           '  sysdiag            Aggregate health telemetry and export diagnostics',
           '  avscan             Antivirus & XProtect scanner (status, quick, full, file)',
+          '  agi <prompt>       Invoke SIS AGI Core autonomous assistant',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -1451,6 +1453,20 @@ export const TerminalApp = () => {
           }
         } catch (err) {
           addLinesToActiveTab(`avscan error: ${err.message}`);
+        }
+        break;
+      }
+
+      case 'agi': {
+        const query = args.join(' ').trim() || 'diagnose system health';
+        try {
+          const reply = await agiService.processPrompt(query);
+          if (reply.traces.length > 0) {
+            addLinesToActiveTab(`[AGI Traces: ${reply.traces.map(t => t.tool).join(' -> ')}]`);
+          }
+          addLinesToActiveTab(reply.text.split('\n'));
+        } catch (err) {
+          addLinesToActiveTab(`agi error: ${err.message}`);
         }
         break;
       }

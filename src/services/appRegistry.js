@@ -543,6 +543,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: ['filesystem.read', 'filesystem.write', 'filesystem.delete'],
     keywords: ['antivirus', 'defender', 'xprotect', 'scan', 'malware', 'quarantine', 'avscan', 'security']
+  },
+  {
+    id: 'agiCore',
+    name: 'SIS AGI',
+    title: 'SIS AGI Core — Autonomous Intelligence',
+    icon: 'Sparkles',
+    category: 'system',
+    color: '#a855f7',
+    desc: 'Autonomous General Intelligence assistant integrated across all OS subsystems, diagnostics, and app controls',
+    singleton: true,
+    defaultWidth: 820,
+    defaultHeight: 560,
+    minWidth: 500,
+    minHeight: 380,
+    pinnedByDefault: true,
+    enabled: true,
+    permissions: ['system.power', 'process.read', 'process.control', 'filesystem.read'],
+    keywords: ['agi', 'ai', 'assistant', 'copilot', 'siri', 'intelligence', 'autonomous', 'bot', 'sparkles']
   }
 ];
 
