@@ -141,9 +141,109 @@ body {
 }
 
 .wallpaper-dynamic {
-  background: linear-gradient(-45deg, #070a12, #1e1b4b, #0369a1, #0f172a);
-  background-size: 400% 400%;
-  animation: gradientShift 18s ease infinite;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.35), transparent 42%),
+    radial-gradient(circle at 82% 25%, rgba(168, 85, 247, 0.38), transparent 45%),
+    radial-gradient(circle at 50% 82%, rgba(236, 72, 153, 0.25), transparent 50%),
+    linear-gradient(135deg, #060913 0%, #0f172a 45%, #1e1b4b 100%);
+  background-size: 200% 200%;
+  animation: gradientShift 22s ease infinite;
+}
+
+/* macOS Top Menu Bar */
+.mac-menubar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  z-index: 1005;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: rgba(15, 20, 32, 0.58);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.mac-menubar-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.mac-menubar-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.mac-menu-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.mac-menu-links span {
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.12s ease;
+}
+
+.mac-menu-links span:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+}
+
+.mac-dropdown-menu {
+  position: absolute;
+  top: 26px;
+  left: 0;
+  min-width: 210px;
+  background: rgba(22, 28, 44, 0.92);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  z-index: 2000;
+}
+
+.mac-dropdown-menu button {
+  background: transparent;
+  border: none;
+  color: #f1f5f9;
+  text-align: left;
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mac-dropdown-menu button:hover {
+  background: #0284c7;
+  color: #fff;
+}
+
+.mac-menu-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 4px 6px;
 }
 
 @keyframes gradientShift {
@@ -166,7 +266,8 @@ body {
 .desktop-area {
   position: absolute;
   inset: 0;
-  bottom: 58px;
+  top: 32px;
+  bottom: 76px;
   z-index: 10;
   padding: 20px;
   display: grid;
@@ -290,10 +391,10 @@ body {
 }
 
 .control-btn {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  border: none;
+  border: 0.5px solid rgba(0, 0, 0, 0.25);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -301,14 +402,23 @@ body {
   transition: filter var(--transition-fast), transform var(--transition-fast);
 }
 
-.control-btn:hover {
-  filter: brightness(1.25);
-  transform: scale(1.1);
+.control-btn svg {
+  opacity: 0;
+  transition: opacity 0.12s ease;
 }
 
-.btn-close { background: #ff5f56; }
-.btn-minimize { background: #ffbd2e; }
-.btn-maximize { background: #27c93f; }
+.window-controls:hover .control-btn svg {
+  opacity: 1;
+}
+
+.control-btn:hover {
+  filter: brightness(1.1);
+  transform: scale(1.08);
+}
+
+.btn-close { background: #ff5f57; }
+.btn-minimize { background: #febc2e; }
+.btn-maximize { background: #28c840; }
 
 .window-body {
   flex: 1;
@@ -332,31 +442,31 @@ body {
 .handle-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: ne-resize; }
 .handle-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nw-resize; }
 
-/* Taskbar Dock */
+/* macOS Floating Glass Dock */
 .taskbar {
   position: absolute;
-  bottom: 6px;
+  bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  height: 50px;
+  height: 58px;
   z-index: 999;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 14px;
-  background: var(--taskbar-bg);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-full);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  background: rgba(18, 24, 38, 0.62);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .taskbar-item {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -364,27 +474,23 @@ body {
   background: transparent;
   border: none;
   color: var(--text-main);
-  transition: all var(--transition-bounce);
+  transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .taskbar-item:hover {
-  background: rgba(255, 255, 255, 0.12);
-  transform: translateY(-3px) scale(1.08);
-}
-
-.taskbar-item.active {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
+  transform: translateY(-7px) scale(1.2);
 }
 
 .taskbar-item.active::after {
   content: '';
   position: absolute;
-  bottom: 2px;
+  bottom: -5px;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--accent-color);
-  box-shadow: 0 0 6px var(--accent-color);
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
 }
 
 .taskbar-divider {

@@ -525,6 +525,24 @@ export const APPLICATION_REGISTRY = [
     enabled: true,
     permissions: [],
     keywords: ['doom', 'game', 'fps', 'shooter', '3d', 'raycaster', 'arcade']
+  },
+  {
+    id: 'antivirus',
+    name: 'SIS Defender',
+    title: 'SIS Defender & XProtect Antivirus',
+    icon: 'ShieldCheck',
+    category: 'system',
+    color: '#28c840',
+    desc: 'Real-time endpoint protection, signature/heuristic scanner, quarantine vault, and AV compatibility allowlist',
+    singleton: true,
+    defaultWidth: 840,
+    defaultHeight: 540,
+    minWidth: 520,
+    minHeight: 360,
+    pinnedByDefault: false,
+    enabled: true,
+    permissions: ['filesystem.read', 'filesystem.write', 'filesystem.delete'],
+    keywords: ['antivirus', 'defender', 'xprotect', 'scan', 'malware', 'quarantine', 'avscan', 'security']
   }
 ];
 

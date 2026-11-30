@@ -1,9 +1,26 @@
 {
   "name": "sis-os",
+  "productName": "SIS OS Pro",
+  "description": "SIS OS Pro - Sandboxed Desktop Operating System Environment",
+  "author": "SIS OS Core Team",
+  "license": "MIT",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "main": "electron/main.cjs",
+  "build": {
+    "appId": "com.sisos.desktop",
+    "productName": "SIS OS Pro",
+    "asar": true,
+    "win": {
+      "target": "nsis",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

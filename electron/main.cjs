@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
 const path = require('path');
 const { registerAllIPCHandlers } = require('./ipc/index.cjs');
 const { serviceManager } = require('./services/serviceManager.cjs');
@@ -19,9 +19,11 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: false,
+      sandbox: true,
       preload: path.join(__dirname, 'preload.cjs'),
-      webSecurity: true
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      experimentalFeatures: false
     },
     autoHideMenuBar: true,
     backgroundColor: '#070a12',
@@ -71,6 +73,20 @@ function createWindow() {
 
 app.whenReady().then(async () => {
   logger.info('SIS OS Electron Platform Initializing...', { electronVersion: process.versions.electron, nodeVersion: process.versions.node });
+
+  // Antivirus & Security Hardening: Enforce Content-Security-Policy on responses
+  if (!isDev && session?.defaultSession?.webRequest) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:;"
+          ]
+        }
+      });
+    });
+  }
   
   // Initialize Core OS Services
   await serviceManager.initializeAll();

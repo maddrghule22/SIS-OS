@@ -24,6 +24,7 @@ import { keychainService } from '../../services/keychainService.js';
 import { workflowService } from '../../services/workflowService.js';
 import { certService } from '../../services/certService.js';
 import { telemetryService } from '../../services/telemetryService.js';
+import { antivirusService } from '../../services/antivirusService.js';
 import { Terminal as TermIcon, Plus, X, CornerDownLeft } from 'lucide-react';
 
 const INITIAL_WELCOME = [
@@ -195,6 +196,7 @@ export const TerminalApp = () => {
           '  workflow           Run or list OS automation workflows',
           '  openssl            CA & TLS certificates (list, issue, verify, revoke)',
           '  sysdiag            Aggregate health telemetry and export diagnostics',
+          '  avscan             Antivirus & XProtect scanner (status, quick, full, file)',
           '  uptime             Print system uptime'
         ]);
         break;
@@ -1421,6 +1423,34 @@ export const TerminalApp = () => {
             `  packages:     ${snap.subsystems.packages.installedCount} installed`,
             `  certificates: ${snap.subsystems.certificates.valid}/${snap.subsystems.certificates.total} valid`
           ]);
+        }
+        break;
+      }
+
+      case 'avscan': {
+        const sub = args[0]?.toLowerCase() || 'status';
+        try {
+          if (sub === 'status') {
+            const st = antivirusService.getStatus();
+            addLinesToActiveTab([
+              `SIS Defender & XProtect Status: ${st.realTimeProtection ? 'PROTECTED' : 'PAUSED'}`,
+              `  Definitions: v${st.definitionsVersion} | Exclusions: ${st.exclusionsCount} | Quarantine: ${st.quarantineCount}`
+            ]);
+          } else if (sub === 'quick' || sub === 'full') {
+            const res = await antivirusService.runScan(sub);
+            addLinesToActiveTab([
+              `Antivirus ${sub.toUpperCase()} scan complete: ${res.scannedFiles} file(s) scanned.`,
+              res.clean ? 'Result: 0 threats detected (System Clean).' : `Threats found: ${res.threats.map(t => `${t.path} (${t.name})`).join(', ')}`
+            ]);
+          } else if (sub === 'file' && args[1]) {
+            const target = args[1].startsWith('/') ? args[1] : `${activeTab.cwd}/${args[1]}`;
+            const res = await antivirusService.scanFile(target);
+            addLinesToActiveTab(res.clean ? `CLEAN: ${target}${res.excluded ? ' (allowlisted)' : ''}` : `THREAT DETECTED: ${target} -> ${res.threat.name}`);
+          } else {
+            addLinesToActiveTab('Usage: avscan <status|quick|full|file <path>>');
+          }
+        } catch (err) {
+          addLinesToActiveTab(`avscan error: ${err.message}`);
         }
         break;
       }

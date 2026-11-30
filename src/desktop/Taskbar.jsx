@@ -17,7 +17,8 @@ import {
   Music,
   Wifi,
   Gamepad2,
-  Layers
+  Layers,
+  ShieldCheck
 } from 'lucide-react';
 
 const ICON_MAP = {
@@ -31,13 +32,15 @@ const ICON_MAP = {
   Globe,
   Music,
   Wifi,
-  Gamepad2
+  Gamepad2,
+  ShieldCheck
 };
 
 export const Taskbar = () => {
   const {
     windows,
     activeWindowId,
+    openWindow,
     focusWindow,
     minimizeWindow,
     restoreWindow,
@@ -47,6 +50,14 @@ export const Taskbar = () => {
     setIsSearchOpen,
     toggleShowDesktop
   } = useDesktop();
+
+  const pinnedDockApps = [
+    { id: 'fileManager', title: 'Finder / Files', icon: Folder, bg: 'linear-gradient(135deg, #38bdf8, #0284c7)' },
+    { id: 'terminal', title: 'Terminal', icon: Terminal, bg: 'linear-gradient(135deg, #1e293b, #0f172a)' },
+    { id: 'antivirus', title: 'SIS Defender', icon: ShieldCheck, bg: 'linear-gradient(135deg, #28c840, #15803d)' },
+    { id: 'doom', title: 'DOOM (1993)', icon: Gamepad2, bg: 'linear-gradient(135deg, #ef4444, #991b1b)' },
+    { id: 'settings', title: 'System Settings', icon: Settings, bg: 'linear-gradient(135deg, #64748b, #334155)' }
+  ];
 
   const handleRunningWindowClick = (win) => {
     if (win.id === activeWindowId && !win.minimized) {
@@ -91,9 +102,36 @@ export const Taskbar = () => {
 
         <div className="taskbar-divider" />
 
+        {/* Pinned macOS Dock Apps */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {pinnedDockApps.map(p => {
+            const PIcon = p.icon;
+            const isOpen = windows.some(w => (w.appId || w.appName) === p.id);
+            return (
+              <button
+                key={p.id}
+                className={`taskbar-item ${isOpen ? 'active' : ''}`}
+                onClick={() => openWindow(p.id)}
+                title={p.title}
+                aria-label={p.title}
+                style={{
+                  background: p.bg,
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255,255,255,0.22)',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.35)'
+                }}
+              >
+                <PIcon size={20} color="#fff" />
+              </button>
+            );
+          })}
+        </div>
+
+        {windows.length > 0 && <div className="taskbar-divider" />}
+
         {/* Running Windows Taskbar Icons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {windows.map((win) => {
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {windows.filter(w => !pinnedDockApps.some(p => p.id === (w.appId || w.appName))).map((win) => {
             const appDef = appRegistry.getById(win.appId || win.appName);
             const IconComp = ICON_MAP[appDef?.icon || win.icon] || Folder;
             const isActive = win.id === activeWindowId && !win.minimized;
@@ -106,12 +144,14 @@ export const Taskbar = () => {
                 onClick={() => handleRunningWindowClick(win)}
                 style={{
                   opacity: isMin ? 0.65 : 1,
-                  borderBottom: isActive ? '2px solid var(--accent-color)' : 'none'
+                  background: 'rgba(255,255,255,0.1)',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255,255,255,0.16)'
                 }}
                 aria-label={`Window: ${win.title}`}
                 title={win.title}
               >
-                <IconComp size={18} color={isActive ? 'var(--accent-color)' : 'var(--text-main)'} />
+                <IconComp size={18} color={isActive ? '#fff' : 'var(--text-main)'} />
               </button>
             );
           })}

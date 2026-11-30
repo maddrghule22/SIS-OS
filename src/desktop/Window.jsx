@@ -191,43 +191,43 @@ export const Window = ({ window: win, children }) => {
   if (win.maximized) {
     style = {
       ...style,
-      top: 0,
+      top: 28,
       left: 0,
       width: '100vw',
-      height: 'calc(100vh - 54px)',
-      borderRadius: 0
+      height: 'calc(100vh - 28px - 74px)',
+      borderRadius: 10
     };
   } else if (win.snapState !== 'none') {
     switch (win.snapState) {
       case 'left-half':
-        style = { ...style, top: 0, left: 0, width: '50vw', height: 'calc(100vh - 54px)', borderRadius: 0 };
+        style = { ...style, top: 28, left: 0, width: '50vw', height: 'calc(100vh - 28px - 74px)', borderRadius: 10 };
         break;
       case 'right-half':
-        style = { ...style, top: 0, left: '50vw', width: '50vw', height: 'calc(100vh - 54px)', borderRadius: 0 };
+        style = { ...style, top: 28, left: '50vw', width: '50vw', height: 'calc(100vh - 28px - 74px)', borderRadius: 10 };
         break;
       case 'top-half':
-        style = { ...style, top: 0, left: 0, width: '100vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 28, left: 0, width: '100vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       case 'bottom-half':
-        style = { ...style, top: 'calc(50vh - 27px)', left: 0, width: '100vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 'calc(50vh + 14px - 37px)', left: 0, width: '100vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       case 'top-left':
-        style = { ...style, top: 0, left: 0, width: '50vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 28, left: 0, width: '50vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       case 'top-right':
-        style = { ...style, top: 0, left: '50vw', width: '50vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 28, left: '50vw', width: '50vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       case 'bottom-left':
-        style = { ...style, top: 'calc(50vh - 27px)', left: 0, width: '50vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 'calc(50vh + 14px - 37px)', left: 0, width: '50vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       case 'bottom-right':
-        style = { ...style, top: 'calc(50vh - 27px)', left: '50vw', width: '50vw', height: 'calc(50vh - 27px)', borderRadius: 0 };
+        style = { ...style, top: 'calc(50vh + 14px - 37px)', left: '50vw', width: '50vw', height: 'calc(50vh - 14px - 37px)', borderRadius: 10 };
         break;
       default:
         style = { ...style, top: win.y, left: win.x, width: win.width, height: win.height };
     }
   } else {
-    style = { ...style, top: win.y, left: win.x, width: win.width, height: win.height };
+    style = { ...style, top: Math.max(28, win.y), left: win.x, width: win.width, height: win.height };
   }
 
   return (
@@ -238,7 +238,7 @@ export const Window = ({ window: win, children }) => {
       role="region"
       aria-label={`${win.title} Window`}
     >
-      {/* Window Header Bar */}
+      {/* macOS Window Header Bar (Traffic Lights Left + Centered Title) */}
       <div
         className="window-header"
         onPointerDown={handleTitlePointerDown}
@@ -247,37 +247,39 @@ export const Window = ({ window: win, children }) => {
         onDoubleClick={() => maximizeWindow(win.id)}
         onContextMenu={handleTitleContextMenu}
       >
-        <div className="window-title">
-          <span>{win.title}</span>
-        </div>
-
-        {/* Window Controls */}
+        {/* macOS Traffic Lights */}
         <div className="window-controls" onPointerDown={(e) => e.stopPropagation()}>
-          <button
-            className="control-btn btn-minimize"
-            onClick={() => minimizeWindow(win.id)}
-            aria-label="Minimize Window"
-            title="Minimize"
-          >
-            <Minus size={9} color="#000" />
-          </button>
-          <button
-            className="control-btn btn-maximize"
-            onClick={() => maximizeWindow(win.id)}
-            aria-label={win.maximized ? 'Restore Window' : 'Maximize Window'}
-            title={win.maximized ? 'Restore' : 'Maximize'}
-          >
-            {win.maximized ? <Copy size={8} color="#000" /> : <Square size={8} color="#000" />}
-          </button>
           <button
             className="control-btn btn-close"
             onClick={() => closeWindow(win.id)}
             aria-label="Close Window"
             title="Close"
           >
-            <X size={9} color="#000" />
+            <X size={8} color="rgba(0,0,0,0.75)" strokeWidth={3} />
+          </button>
+          <button
+            className="control-btn btn-minimize"
+            onClick={() => minimizeWindow(win.id)}
+            aria-label="Minimize Window"
+            title="Minimize"
+          >
+            <Minus size={8} color="rgba(0,0,0,0.75)" strokeWidth={3} />
+          </button>
+          <button
+            className="control-btn btn-maximize"
+            onClick={() => maximizeWindow(win.id)}
+            aria-label={win.maximized ? 'Restore Window' : 'Maximize Window'}
+            title={win.maximized ? 'Restore' : 'Zoom'}
+          >
+            {win.maximized ? <Copy size={7} color="rgba(0,0,0,0.75)" strokeWidth={3} /> : <Maximize2 size={7} color="rgba(0,0,0,0.75)" strokeWidth={3} />}
           </button>
         </div>
+
+        <div className="window-title" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }}>
+          <span>{win.title}</span>
+        </div>
+
+        <div style={{ width: '54px' }} />
       </div>
 
       {/* Window Body Container */}

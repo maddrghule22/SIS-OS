@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useDesktop } from './desktopStore.jsx';
 import { fsService } from '../services/fsService.js';
 import { notificationService } from '../services/notificationService.js';
+import { MacMenuBar } from './MacMenuBar.jsx';
 import {
   HardDrive,
   Terminal,
@@ -143,6 +144,9 @@ export const Desktop = () => {
       onClick={handleDesktopClick}
       onContextMenu={handleDesktopContextMenu}
     >
+      {/* macOS Top Menu Bar */}
+      <MacMenuBar />
+
       {/* Desktop Workspace Grid for Icons */}
       <div
         className="desktop-area"
@@ -173,8 +177,8 @@ export const Desktop = () => {
               role="button"
               aria-label={icon.name}
             >
-              <div className="desktop-icon-img" style={{ background: 'rgba(0, 242, 254, 0.15)', border: '1px solid var(--glass-border)' }}>
-                <IconComp size={24} color="var(--accent-color)" />
+              <div className="desktop-icon-img" style={{ background: 'linear-gradient(145deg, rgba(255,255,255,0.18), rgba(255,255,255,0.05))', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '14px', boxShadow: '0 6px 16px rgba(0,0,0,0.35)' }}>
+                <IconComp size={24} color="#fff" />
               </div>
               <span className="desktop-icon-label">{icon.name}</span>
             </div>
