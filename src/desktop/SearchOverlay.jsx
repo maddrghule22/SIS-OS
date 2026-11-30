@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useDesktop } from './desktopStore.jsx';
 import { searchService } from '../services/searchService.js';
 import { recentItemsService } from '../services/recentItemsService.js';
+import { agiService } from '../services/agiService.js';
 import {
   Search,
   Folder,
@@ -17,14 +18,16 @@ import {
   RotateCcw,
   Lock,
   Clock,
-  ExternalLink
+  ExternalLink,
+  Sparkles
 } from 'lucide-react';
 
 const ICON_BY_TYPE = {
   Application: Folder,
   Settings: Sliders,
   Command: Power,
-  Recent: Clock
+  Recent: Clock,
+  AGI: Sparkles
 };
 
 export const SearchOverlay = () => {
@@ -37,7 +40,18 @@ export const SearchOverlay = () => {
     let active = true;
     searchService.search(query).then(res => {
       if (active) {
-        setResults(Array.isArray(res) ? res : (res?.results || []));
+        const base = Array.isArray(res) ? res : (res?.results || []);
+        const trimmed = query.trim();
+        if (trimmed.length >= 3) {
+          base.push({
+            id: 'agi_spotlight',
+            type: 'AGI',
+            title: `Ask SIS AGI: "${trimmed}"`,
+            subtitle: 'Execute autonomous OS reasoning & diagnostics',
+            target: { prompt: trimmed.replace(/^\?\s*/, '') }
+          });
+        }
+        setResults(base);
         setSelectedIndex(0);
       }
     });
@@ -78,6 +92,11 @@ export const SearchOverlay = () => {
       } else if (item.target.path) {
         openWindow('fileManager', { initialPath: item.target.path });
       }
+    } else if (item.type === 'AGI') {
+      openWindow('agiCore');
+      agiService.processPrompt(item.target.prompt).then(reply => {
+        if (reply?.launchAppId) openWindow(reply.launchAppId);
+      });
     }
 
     setIsSearchOpen(false);

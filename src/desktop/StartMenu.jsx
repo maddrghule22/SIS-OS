@@ -75,6 +75,7 @@ export const StartMenu = () => {
   const { isStartOpen, setIsStartOpen, openWindow, setBootState } = useDesktop();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
+  const dialog = useSystemDialog();
 
   if (!isStartOpen) return null;
 
@@ -92,10 +93,9 @@ export const StartMenu = () => {
     { id: 'system', label: 'System' },
     { id: 'productivity', label: 'Work' },
     { id: 'media', label: 'Media' },
-    { id: 'utilities', label: 'Tools' }
+    { id: 'utilities', label: 'Tools' },
+    { id: 'games', label: 'Games' }
   ];
-
-  const dialog = useSystemDialog();
 
   const handlePowerAction = async (action) => {
     switch (action) {

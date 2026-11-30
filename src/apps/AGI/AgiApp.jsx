@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { agiService } from '../../services/agiService.js';
 import { useDesktop } from '../../desktop/desktopStore.jsx';
-import { Sparkles, Send, Trash2, Zap, ShieldCheck, Activity, Cpu, ExternalLink } from 'lucide-react';
+import { Sparkles, Send, Trash2, Zap, ExternalLink, Sliders, X } from 'lucide-react';
 
 const QUICK_PROMPTS = [
   'Diagnose system health',
+  'Auto-heal system',
   'Scan for viruses',
   'Optimize performance',
   'List containers',
@@ -17,12 +18,16 @@ export const AgiApp = () => {
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [analysis, setAnalysis] = useState(() => agiService.analyzeSystem());
+  const [showConfig, setShowConfig] = useState(false);
+  const [llmCfg, setLlmCfg] = useState(() => agiService.getLLMConfig());
+  const [apiKeyInput, setApiKeyInput] = useState('');
   const bottomRef = useRef(null);
 
   useEffect(() => {
     const unsub = agiService.subscribe((hist) => {
       setMessages(hist);
       setAnalysis(agiService.analyzeSystem());
+      setLlmCfg(agiService.getLLMConfig());
     });
     return unsub;
   }, []);
@@ -64,6 +69,13 @@ export const AgiApp = () => {
           <span style={{ fontSize: '11px', background: 'rgba(40,200,64,0.15)', color: '#86efac', padding: '4px 10px', borderRadius: '12px', border: '1px solid rgba(40,200,64,0.3)', fontWeight: 600 }}>
             Readiness: {analysis.score}/100
           </span>
+          <button
+            onClick={() => setShowConfig(true)}
+            title="Configure LLM Bridge"
+            style={{ background: 'rgba(255,255,255,0.07)', border: 'none', borderRadius: '6px', color: '#cbd5e1', padding: '6px', cursor: 'pointer' }}
+          >
+            <Sliders size={14} />
+          </button>
           <button
             onClick={() => agiService.clearHistory()}
             title="Clear Memory"
@@ -160,6 +172,51 @@ export const AgiApp = () => {
           <Send size={15} /> {thinking ? '...' : 'Ask'}
         </button>
       </div>
+
+      {/* LLM Bridge Configuration Modal */}
+      {showConfig && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
+          <div style={{ width: '400px', background: '#0f172a', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.15)', overflow: 'hidden' }}>
+            <div style={{ padding: '14px 18px', borderBottom: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontWeight: 600, fontSize: '14px' }}>AGI Brain & LLM Bridge</span>
+              <button onClick={() => setShowConfig(false)} style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}><X size={16} /></button>
+            </div>
+            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>Inference Provider</label>
+                <select value={llmCfg.provider} onChange={e => setLlmCfg({ ...llmCfg, provider: e.target.value })} style={{ width: '100%', padding: '8px', background: '#05070d', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#fff', fontSize: '12px' }}>
+                  <option value="local-os">Local Autonomous OS Engine (Offline)</option>
+                  <option value="gemini">Google Gemini API</option>
+                  <option value="openai">OpenAI Compatible API</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>Model ID</label>
+                <input type="text" value={llmCfg.model} onChange={e => setLlmCfg({ ...llmCfg, model: e.target.value })} style={{ width: '100%', padding: '8px', background: '#05070d', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#fff', fontSize: '12px' }} />
+              </div>
+              {llmCfg.provider !== 'local-os' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>API Key (stored in Keychain Vault)</label>
+                  <input type="password" value={apiKeyInput} onChange={e => setApiKeyInput(e.target.value)} placeholder={llmCfg.hasKey ? '•••••••• (Saved in Vault)' : 'Paste API key'} style={{ width: '100%', padding: '8px', background: '#05070d', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#fff', fontSize: '12px' }} />
+                </div>
+              )}
+            </div>
+            <div style={{ padding: '12px 18px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button onClick={() => setShowConfig(false)} style={{ padding: '6px 12px', background: 'transparent', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', color: '#cbd5e1', fontSize: '12px', cursor: 'pointer' }}>Cancel</button>
+              <button
+                onClick={() => {
+                  agiService.configureLLM({ provider: llmCfg.provider, model: llmCfg.model, apiKey: apiKeyInput });
+                  setApiKeyInput('');
+                  setShowConfig(false);
+                }}
+                style={{ padding: '6px 16px', background: '#a855f7', border: 'none', borderRadius: '6px', color: '#fff', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
+              >
+                Save Config
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

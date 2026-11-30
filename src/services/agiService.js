@@ -10,11 +10,12 @@ import { workflowService } from './workflowService.js';
 import { certService } from './certService.js';
 import { appRegistry } from './appRegistry.js';
 import { userService } from './userService.js';
+import { keychainService } from './keychainService.js';
 
 /**
  * SIS OS Autonomous General Intelligence Core (SIS AGI)
  * Provides natural-language OS reasoning, multi-step tool execution across all
- * kernel/system subsystems, and autonomous health & security diagnostics.
+ * kernel/system subsystems, autonomous self-healing, and optional Gemini/OpenAI LLM bridge.
  */
 
 class AgiService {
@@ -23,13 +24,122 @@ class AgiService {
       {
         id: 'agi_welcome',
         role: 'assistant',
-        text: 'SIS AGI Core online. I am connected to all 22+ OS subsystems (Systemd, Firewall, SIS Defender, Containers, SPM Packages, Workflows, TLS CA, and App Launcher). Ask me to diagnose, secure, optimize, or control any part of SIS OS.',
+        text: 'SIS AGI Core online. I am connected to all 22+ OS subsystems (Systemd, Firewall, SIS Defender, Containers, SPM Packages, Workflows, TLS CA, and App Launcher). Ask me to diagnose, heal, secure, optimize, or control any part of SIS OS.',
         traces: [],
         timestamp: new Date().toISOString()
       }
     ];
+    this.llmConfig = {
+      provider: 'local-os', // 'local-os' | 'gemini' | 'openai'
+      model: 'gemini-2.0-flash'
+    };
     this.subscribers = new Set();
     this.nextId = 1;
+  }
+
+  configureLLM({ provider = 'local-os', model = 'gemini-2.0-flash', apiKey = null } = {}) {
+    if (!['local-os', 'gemini', 'openai'].includes(provider)) {
+      throw new Error(`Unsupported LLM provider '${provider}'.`);
+    }
+    this.llmConfig = { provider, model: model || 'gemini-2.0-flash' };
+    if (apiKey && typeof apiKey === 'string' && apiKey.trim()) {
+      if (!keychainService.isLocked()) {
+        keychainService.setSecret('AGI_LLM_KEY', apiKey.trim(), 'AGI LLM');
+      }
+    }
+    logger.info('AGI LLM configuration updated', { provider, model: this.llmConfig.model });
+    this.notifySubscribers();
+    return this.getLLMConfig();
+  }
+
+  getLLMConfig() {
+    let hasKey = false;
+    try {
+      if (!keychainService.isLocked()) {
+        hasKey = Boolean(keychainService.getSecret('AGI_LLM_KEY')?.value);
+      }
+    } catch (_) {}
+    return {
+      provider: this.llmConfig.provider,
+      model: this.llmConfig.model,
+      hasKey
+    };
+  }
+
+  autoHeal() {
+    const actions = [];
+    if (!antivirusService.getStatus().realTimeProtection) {
+      antivirusService.toggleRealTimeProtection(true);
+      actions.push('Re-enabled SIS Defender Real-Time Protection');
+    }
+    if (!firewallService.isEnabled()) {
+      firewallService.enable();
+      actions.push('Re-enabled UFW Stateful Firewall');
+    }
+    const criticalUnits = ['journald.service', 'network-manager.service', 'ufw-firewall.service', 'cron-daemon.service', 'dockerd.service'];
+    for (const unit of criticalUnits) {
+      const u = systemdService.getUnit(unit);
+      if (u && u.activeState !== 'active') {
+        systemdService.startUnit(unit);
+        actions.push(`Restarted critical systemd unit: ${unit}`);
+      }
+    }
+    const snap = telemetryService.collectSnapshot();
+    logger.info('AGI Auto-Heal completed', { healedCount: actions.length, score: snap.readinessScore });
+    eventBus.emit('agi:auto_healed', { healedCount: actions.length, actions, score: snap.readinessScore });
+    return {
+      healedCount: actions.length,
+      actions,
+      readinessScore: snap.readinessScore
+    };
+  }
+
+  async queryExternalLLM(prompt, systemSnapshot) {
+    const cfg = this.getLLMConfig();
+    if (cfg.provider === 'local-os' || !cfg.hasKey || typeof fetch !== 'function') {
+      return null;
+    }
+    const apiKey = keychainService.getSecret('AGI_LLM_KEY')?.value;
+    if (!apiKey) return null;
+
+    const systemContext = `You are SIS AGI Core inside SIS OS Pro. Readiness: ${systemSnapshot.readinessScore}/100. Active units: ${systemSnapshot.subsystems.systemd.activeUnits}/${systemSnapshot.subsystems.systemd.totalUnits}. Firewall: ${systemSnapshot.subsystems.firewall.enabled}. Reply concisely.`;
+
+    try {
+      if (cfg.provider === 'gemini') {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${systemContext}\n\nUser: ${prompt}` }] }]
+          })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      }
+      if (cfg.provider === 'openai') {
+        const res = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: cfg.model || 'gpt-4o-mini',
+            messages: [
+              { role: 'system', content: systemContext },
+              { role: 'user', content: prompt }
+            ]
+          })
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data?.choices?.[0]?.message?.content || null;
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
   }
 
   getHistory() {
@@ -94,8 +204,17 @@ class AgiService {
     let replyText = '';
     let launchAppId = null;
 
-    // 1. Antivirus / Security Scan
-    if (/\b(scan|antivirus|virus|malware|defender|xprotect)\b/.test(lower)) {
+    // 1. Self-Healing / Repair
+    if (/\b(heal|auto-heal|repair|fix system|remediate)\b/.test(lower)) {
+      traces.push({ tool: 'agiService.autoHeal()', status: 'ok' });
+      const healRes = this.autoHeal();
+      replyText = healRes.healedCount === 0
+        ? `All critical OS subsystems are already healthy (Readiness Score: **${healRes.readinessScore}/100**). No remediation needed.`
+        : `**Autonomous Self-Healing Complete** (${healRes.healedCount} issue(s) remediated, Readiness: **${healRes.readinessScore}/100**):\n` +
+          healRes.actions.map(a => `• ${a}`).join('\n');
+    }
+    // 2. Antivirus / Security Scan
+    else if (/\b(scan|antivirus|virus|malware|defender|xprotect)\b/.test(lower)) {
       const scanType = lower.includes('full') ? 'full' : 'quick';
       traces.push({ tool: `antivirusService.runScan('${scanType}')`, status: 'ok' });
       const res = await antivirusService.runScan(scanType);
@@ -210,13 +329,19 @@ class AgiService {
         `• *"Open DOOM"* / *"Open Terminal"* — Launch any OS application\n` +
         `• *"List containers"* / *"Install curl-virtual"* / *"Start sshd"*`;
     }
-    // Fallback intelligent response
+    // Fallback intelligent response (with optional external LLM bridge)
     else {
       const curUser = userService.getCurrentUser();
       traces.push({ tool: 'telemetryService.collectSnapshot()', status: 'ok' });
       const snap = telemetryService.collectSnapshot();
-      replyText = `Acknowledged, @${curUser?.username || 'user'}. System Readiness is currently **${snap.readinessScore}/100** (${snap.subsystems.systemd.activeUnits} active services, Firewall ${snap.subsystems.firewall.enabled ? 'ON' : 'OFF'}).\n` +
-        `Ask me to **diagnose health**, **scan for viruses**, **optimize performance**, **list containers**, or **open <app>**!`;
+      const externalText = await this.queryExternalLLM(prompt, snap);
+      if (externalText) {
+        traces.push({ tool: `llmBridge.${this.llmConfig.provider}('${this.llmConfig.model}')`, status: 'ok' });
+        replyText = externalText;
+      } else {
+        replyText = `Acknowledged, @${curUser?.username || 'user'}. System Readiness is currently **${snap.readinessScore}/100** (${snap.subsystems.systemd.activeUnits} active services, Firewall ${snap.subsystems.firewall.enabled ? 'ON' : 'OFF'}).\n` +
+          `Ask me to **diagnose health**, **auto-heal**, **scan for viruses**, **optimize performance**, **list containers**, or **open <app>**!`;
+      }
     }
 
     const assistantMsg = {
