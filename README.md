@@ -1,6 +1,6 @@
 # 🌌 SIS OS Pro — Production Desktop Operating System
 
-[![Build & Test](https://img.shields.io/badge/tests-90%20passed%20(100%25)-10b981.svg)]()
+[![Build & Test](https://img.shields.io/badge/tests-100%20passed%20(100%25)-10b981.svg)]()
 [![Platform](https://img.shields.io/badge/platform-Electron%20%7C%20React%20%7C%20Vite-00f2fe.svg)]()
 [![Kernel](https://img.shields.io/badge/baremetal_kernel-x86__64%20Protected%20Mode%20(Experimental)-f59e0b.svg)]()
 
@@ -63,7 +63,7 @@ npm run electron:start
 ```
 
 ### 4. Running Unit Tests
-Executes the full automated test suite (90 unit tests across all 22 OS stages, subsystems, services and registries):
+Executes the full automated test suite (100 unit tests across all 24 OS stages, subsystems, services and registries):
 ```bash
 npm test
 ```
@@ -126,6 +126,9 @@ npm test
 | **Automation** | Workflow & Task Studio | Multi-step automation pipelines across power, firewall, systemd, and snapshots (workflow). |
 | **Certificates** | Virtual CA & TLS Trust Store | Issue, verify, and revoke X.509-style TLS certificates under SIS-OS Root CA (openssl). |
 | **Diagnostics Hub** | Telemetry & Support Bundles | Cross-subsystem readiness scoring and diagnostic JSON bundle export (sysdiag). |
+| **SIS Defender** | Antivirus & Endpoint Protection | Real-time shield, EICAR/heuristic scanning (vscan), quarantine vault, and WASM/AV compatibility exclusions. |
+| **SIS AGI Core** | Autonomous Intelligence & LLM Bridge | Natural-language OS control, autonomous self-healing (utoHeal), Spotlight AI (Ctrl+K), and Gemini/OpenAI API bridge. |
+| **DOOM (1993)** | Real x86 DOSBox WASM & GPU Tester | Real Shareware DOOM.EXE + DOOM1.WAD running via js-dos WebAssembly with live WebGL 2.0 GPU driver telemetry. |
 | **Media Player** | Audio Player & Synth | Web Audio API visualizer with playback controls. |
 | **Network Inspector** | Interface Diagnostics | Real adapter discovery, IPv4/MAC address tables, ping latency diagnostics. |
 | **Canvas Paint** | Drawing & Graphics Tool | Freehand sketching canvas with brush controls and image exporter. |
